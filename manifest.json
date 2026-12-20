@@ -1,0 +1,14 @@
+{
+  "name": "Tormenta 20 - Mesa",
+  "version": "0.1.0",
+  "manifest_version": 1,
+  "description": "Chat de rolagens e ficha de Tormenta 20 dentro do Owlbear Rodeo.",
+  "icon": "/icon.svg",
+  "action": {
+    "title": "Tormenta 20",
+    "icon": "/icon.svg",
+    "popover": "/index.html",
+    "width": 420,
+    "height": 640
+  }
+}

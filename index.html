@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tormenta 20 - Mesa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="abas" role="tablist">
+    <button type="button" role="tab" id="aba-chat" aria-selected="true" aria-controls="painel-chat">Chat</button>
+    <button type="button" role="tab" id="aba-ficha" aria-selected="false" aria-controls="painel-ficha">Ficha</button>
+  </nav>
+
+  <section id="painel-chat" role="tabpanel" aria-labelledby="aba-chat">
+    <ol id="log" aria-live="polite"></ol>
+    <div class="dados" aria-label="Rolar um dado">
+      <button type="button" data-dado="4">d4</button>
+      <button type="button" data-dado="6">d6</button>
+      <button type="button" data-dado="8">d8</button>
+      <button type="button" data-dado="10">d10</button>
+      <button type="button" data-dado="12">d12</button>
+      <button type="button" data-dado="20" class="d20">d20</button>
+      <button type="button" data-dado="100">d100</button>
+    </div>
+    <form id="form-chat" autocomplete="off">
+      <input id="entrada" type="text" maxlength="400" placeholder="Digite 2d6+3 para rolar, ou escreva uma mensagem" aria-label="Mensagem ou rolagem">
+      <button type="submit" class="primario">Enviar</button>
+    </form>
+  </section>
+
+  <section id="painel-ficha" role="tabpanel" aria-labelledby="aba-ficha" hidden></section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
