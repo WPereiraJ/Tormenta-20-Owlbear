@@ -34,6 +34,8 @@ export const PERICIAS = [
   { id: "misticismo", nome: "Misticismo", attr: "int", somenteTreinada: true },
   { id: "nobreza", nome: "Nobreza", attr: "int", somenteTreinada: true },
   { id: "oficio", nome: "Ofício", attr: "int", somenteTreinada: true },
+  { id: "oficio2", nome: "Ofício", attr: "int", somenteTreinada: true },
+  { id: "oficio3", nome: "Ofício", attr: "int", somenteTreinada: true },
   { id: "percepcao", nome: "Percepção", attr: "sab" },
   { id: "pilotagem", nome: "Pilotagem", attr: "des", somenteTreinada: true },
   { id: "pontaria", nome: "Pontaria", attr: "des" },
@@ -95,6 +97,7 @@ export function fichaPadrao() {
     pm: { atual: 0, max: 0 },
     defesaBonus: 0,
     pericias: {},
+    usosCena: {},
     ataques: [],
     poderes: [],
     efeitos: {},
@@ -123,10 +126,13 @@ export function mesclarFicha(salva) {
   f.pericias = salva.pericias && typeof salva.pericias === "object" ? salva.pericias : {};
   f.poderes = Array.isArray(salva.poderes) ? salva.poderes.filter((p) => typeof p === "string") : [];
   f.efeitos = salva.efeitos && typeof salva.efeitos === "object" ? salva.efeitos : {};
+  f.usosCena = salva.usosCena && typeof salva.usosCena === "object" ? salva.usosCena : {};
   f.magias = Array.isArray(salva.magias) ? salva.magias.filter((m) => typeof m === "string") : [];
   f.inventario = Array.isArray(salva.inventario) ? salva.inventario.filter((i) => i && typeof i.id === "string") : [];
   f.aliados = Array.isArray(salva.aliados) ? salva.aliados.filter((a) => a && typeof a === "object") : [];
-  f.itensVestidos = Array.isArray(salva.itensVestidos) ? salva.itensVestidos.filter((i) => typeof i === "string") : [];
+  f.itensVestidos = Array.isArray(salva.itensVestidos)
+    ? salva.itensVestidos.map((i) => typeof i === "string" ? { nome: i, bonus: [] } : (i && typeof i === "object" ? { ...i, bonus: Array.isArray(i.bonus) ? i.bonus : [] } : null)).filter(Boolean)
+    : [];
   f.ataques = Array.isArray(salva.ataques)
     ? salva.ataques.map((a) => ({ ...ataquePadrao(), ...a }))
     : [];

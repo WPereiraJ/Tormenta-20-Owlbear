@@ -269,6 +269,21 @@ select.campo-sel, .grade select { background: var(--tinta); border: 1px solid va
 .lista-simples { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .lista-simples li { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.3rem; align-items: center; background: var(--papel); border-radius: 6px; padding: 0.35rem 0.5rem; }
 .lista-simples input { font-size: 0.9rem; padding: 0.25rem; }
+.lista-vestidos { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.vestido { display: flex; gap: 0.3rem; align-items: flex-start; background: var(--papel); border-radius: 6px; padding: 0.35rem 0.5rem; }
+.vestido details { flex: 1; min-width: 0; }
+.vestido summary { list-style: none; }
+.vestido summary::-webkit-details-marker { display: none; }
+.vestido summary::before { content: "▸ "; color: var(--latao); }
+.vestido details[open] summary::before { content: "▾ "; }
+.v-nome { font-weight: 700; display: inline-block; width: calc(100% - 1.5rem); }
+.v-bonus { padding: 0.4rem 0 0.2rem; }
+.lista-bonus { list-style: none; margin: 0 0 0.35rem; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.lista-bonus li { display: flex; gap: 0.25rem; align-items: center; }
+.lista-bonus select { flex: 1; min-width: 0; padding: 0.2rem; font-size: 0.82rem; }
+.lista-bonus input { width: 3.5rem; padding: 0.2rem; font-size: 0.85rem; }
+.lista-bonus input.v-oficio { flex: 1; width: auto; }
+.p-oficio { display: inline-block; width: 5.5rem; padding: 0 0.2rem; font-size: 0.78rem; }
 .equipamento { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; align-items: start; }
 .equip-col h3 { font-family: var(--serifa); font-size: 0.95rem; color: var(--latao); margin: 0 0 0.35rem; }
 .equipamento-total { display: flex; justify-content: flex-end; margin-bottom: 0.5rem; }

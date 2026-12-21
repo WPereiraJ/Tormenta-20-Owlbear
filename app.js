@@ -11,7 +11,8 @@ import { ITENS } from "./dados/itens.js";
 import { MAGIAS } from "./dados/magias.js";
 import {
   disponiveis, ativos, resolver, expressaoDano, CUSTO_MAGIA, cdMagia, ATRIBUTO_MAGIA,
-  limitePMMagia, parseAprimoramento,
+  limitePMMagia, parseAprimoramento, limiteItensVestidos, podeUsarHabilidade,
+  marcarUsosCena, encerrarUsosCena, bonusPericiaItens,
   limiteEspacos, espacoItem, situacaoCarga, bonusCarga, bonusDefesaPoderes, pmMaximoPoderes,
 } from "./motor.js";
 
@@ -362,6 +363,7 @@ function executarAtaque(i, r) {
   const jaAtivos = ativos(ficha, a.pericia);           // efeitos que já estavam ativos
   guardarEfeitos(r.ativar);
   gastarPM(r.pm);
+  marcarUsosCena(ficha, r.usos);
   const bonus = bonusAtaque(a) + r.atq + jaAtivos.reduce((s, e) => s + e.atq, 0);
   const margem = Math.max(2, (Number(a.margem) || 20) - r.margem);
   a.pendente = r.dano || r.danoDados.length || r.extraDadoArma || r.mult
@@ -398,6 +400,7 @@ function executarDano(i, critico, r) {
   const pend = a.pendente || {};
   guardarEfeitos(r.ativar);
   gastarPM(r.pm);
+  marcarUsosCena(ficha, r.usos);
   const soma = {
     dano: (pend.dano || 0) + r.dano + jaAtivos.reduce((s, e) => s + e.dano, 0),
     danoDados: [...(pend.danoDados || []), ...r.danoDados, ...jaAtivos.flatMap((e) => e.danoDados)],
@@ -430,7 +433,11 @@ function usarPoder(id) {
     aoConfirmar: (raiz) => {
       const pm = Math.max(0, Number($("#uso-pm", raiz).value) || 0);
       if (pm > ficha.pm.atual) return `PM insuficientes: você tem ${ficha.pm.atual}.`;
+      if (!podeUsarHabilidade(ficha, id, pm)) {
+        return "No 1º nível, habilidades com 2 ou mais PM só podem ser usadas uma vez por cena.";
+      }
       gastarPM(pm);
+      marcarUsosCena(ficha, [{ id, pm }]);
       salvarFicha();
       publicar({
         ...base(), tipo: "poder", rotulo: it.nome, detalhe: pm ? `${pm} PM gastos` : "sem custo em PM",
@@ -772,7 +779,9 @@ function renderPericias() {
           `<option value="${a.id}" ${a.id === attrId ? "selected" : ""}>${a.sigla}</option>`).join("");
         return `<li class="pericia" data-id="${p.id}">
           <input type="checkbox" data-caminho="pericias.${p.id}.treinada" ${treinada ? "checked" : ""} aria-label="Treinado em ${p.nome}">
-          <span class="p-nome">${p.nome}${p.somenteTreinada ? " *" : ""}</span>
+          <span class="p-nome">${p.nome}${p.id.startsWith("oficio")
+            ? `: <input type="text" class="p-oficio" data-caminho="pericias.${p.id}.rotulo" value="${esc(s.rotulo || "")}" placeholder="especialidade" aria-label="Especialidade de Ofício">`
+            : p.somenteTreinada ? " *" : ""}</span>
           <span class="p-col p-total">${sinalNum(total)}</span>
           <span class="p-col p-meio">+${meio}</span>
           <select class="p-attr" data-caminho="pericias.${p.id}.attr" aria-label="Atributo de ${p.nome}">${opcoesAttr}</select>
@@ -796,13 +805,33 @@ function renderAliados() {
 }
 
 function renderVestidos() {
-  if (!ficha.itensVestidos.length) {
-    $("#area-vestidos").innerHTML = `<p class="vazio">Nenhum item vestido anotado (máximo de 4 itens com benefício).</p>`;
-    return;
-  }
-  $("#area-vestidos").innerHTML = `<ul class="lista-simples">${ficha.itensVestidos.map((nome, i) => `
-    <li><input type="text" data-caminho="itensVestidos.${i}" value="${esc(nome)}" placeholder="Item vestido">
-      <button type="button" class="perigo" data-remover-vestido="${i}" aria-label="Remover item vestido">×</button></li>`).join("")}</ul>`;
+  const limite = limiteItensVestidos(ficha);
+  const itens = ficha.itensVestidos.map((item, i) => {
+    const bonus = Array.isArray(item.bonus) ? item.bonus : [];
+    return `<li class="vestido">
+      <details>
+        <summary><input type="text" class="v-nome" data-caminho="itensVestidos.${i}.nome" value="${esc(item.nome || "")}" placeholder="Nome do item vestido" aria-label="Nome do item"></summary>
+        <div class="v-bonus">
+          ${bonus.length ? `<ul class="lista-bonus">${bonus.map((b, j) => {
+            const ehOficio = String(b.pericia || "").startsWith("oficio");
+            return `<li>
+              <select data-caminho="itensVestidos.${i}.bonus.${j}.pericia" aria-label="Perícia">
+                ${PERICIAS.map((p) => `<option value="${p.id}" ${b.pericia === p.id ? "selected" : ""}>${p.nome}${p.id.startsWith("oficio") ? ` (${esc((ficha.pericias[p.id] || {}).rotulo || "—")})` : ""}</option>`).join("")}
+              </select>
+              <input type="number" class="v-valor" data-caminho="itensVestidos.${i}.bonus.${j}.valor" value="${esc(b.valor ?? 1)}" aria-label="Bônus">
+              ${ehOficio ? `<input type="text" class="v-oficio" data-caminho="itensVestidos.${i}.bonus.${j}.oficio" value="${esc(b.oficio || "")}" placeholder="Ofício específico">` : ""}
+              <button type="button" class="perigo" data-remover-bonus="${i}-${j}" aria-label="Remover bônus">×</button>
+            </li>`;
+          }).join("")}</ul>` : `<p class="sub">Nenhum bônus de perícia anotado. Clique abaixo para adicionar.</p>`}
+          <button type="button" data-novo-bonus="${i}">Adicionar bônus de perícia</button>
+        </div>
+      </details>
+      <button type="button" class="perigo" data-remover-vestido="${i}" aria-label="Remover item vestido">×</button>
+    </li>`;
+  }).join("");
+  $("#area-vestidos").innerHTML = `<p class="sub">Limite: ${limite} itens com benefício${ficha.poderes.includes("geral-costas-largas") ? " (Costas Largas)" : ""}. ${ficha.itensVestidos.length} anotado(s).</p>
+    ${ficha.itensVestidos.length > limite ? `<p class="msg aviso">Acima do limite: só ${limite} itens fornecem benefício.</p>` : ""}
+    <ul class="lista-vestidos">${itens}</ul>`;
 }
 
 function montarFicha() {
@@ -1050,10 +1079,16 @@ function rolarPericia(id) {
 }
 
 function executarPericia(p, r) {
+  const bonusItens = p.id.startsWith("oficio")
+    ? ["oficio", "oficio2", "oficio3"].reduce((s, id) => s + bonusPericiaItens(ficha, id), 0)
+    : bonusPericiaItens(ficha, p.id);
   gastarPM(r.pm);
-  const bonus = bonusPericia(ficha, p) + r.pericia;
+  marcarUsosCena(ficha, r.usos);
+  const bonus = bonusPericia(ficha, p) + r.pericia + bonusItens;
+  const extra = [...r.resumo];
+  if (bonusItens) extra.push(`Itens vestidos: ${sinalNum(bonusItens)}`);
   salvarFicha();
-  rolarEPublicar(`1d20${exprBonus(bonus)}`, p.nome, { extra: r.resumo });
+  rolarEPublicar(`1d20${exprBonus(bonus)}`, p.nome, { extra });
 }
 
 function ligarEventosFicha() {
@@ -1086,6 +1121,7 @@ function ligarEventosFicha() {
     if (caminho.startsWith("ataques.") && caminho.endsWith(".pericia")) atualizarDerivados();
     if (caminho.startsWith("inventario.") && caminho.endsWith(".local")) renderInventario();
     if (caminho === "limitePMBonus") $("#limite-pm-valor").textContent = limitePMMagia(ficha);
+    if (/^itensVestidos\.\d+\.bonus\.\d+\.pericia$/.test(caminho)) renderVestidos();
     atualizarDerivados();
     salvarFicha();
   });
@@ -1160,7 +1196,21 @@ function ligarEventosFicha() {
       renderAliados();
       salvarFicha();
     } else if (botao.id === "novo-vestido") {
-      ficha.itensVestidos.push("");
+      ficha.itensVestidos.push({ nome: "", bonus: [] });
+      renderVestidos();
+      salvarFicha();
+    } else if (botao.dataset.novoBonus !== undefined) {
+      const item = ficha.itensVestidos[Number(botao.dataset.novoBonus)];
+      if (item) {
+        item.bonus = Array.isArray(item.bonus) ? item.bonus : [];
+        item.bonus.push({ pericia: "luta", valor: 1 });
+      }
+      renderVestidos();
+      salvarFicha();
+    } else if (botao.dataset.removerBonus) {
+      const [i, j] = botao.dataset.removerBonus.split("-").map(Number);
+      const item = ficha.itensVestidos[i];
+      if (item && Array.isArray(item.bonus)) item.bonus.splice(j, 1);
       renderVestidos();
       salvarFicha();
     } else if (botao.dataset.removerVestido) {
@@ -1180,6 +1230,7 @@ function ligarEventosFicha() {
       salvarFicha();
     } else if (botao.hasAttribute("data-encerrar-todos")) {
       ficha.efeitos = {};
+      encerrarUsosCena(ficha);
       renderPoderes();
       salvarFicha();
     } else if (botao.id === "exportar") {

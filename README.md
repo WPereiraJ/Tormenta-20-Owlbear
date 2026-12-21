@@ -15,7 +15,9 @@ Extensão com **chat de rolagens**, **ficha**, **compêndio de poderes** e **jan
     (de classe, gerais, concedidos e da Tormenta), magias e aliados. Informações adicionais
     (benefícios, deveres e obrigações) estão preparadas para ligação futura com deuses.
   - **Equipamento**: itens vestidos, anotações extras, itens carregados/guardados com T$ e
-    carga atual, sobrecarga, limite e bônus de carga.
+    carga atual, sobrecarga, limite e bônus de carga. Cada item vestido pode ser aberto para
+    anotar quantos bônus de perícia quiser (perícia + valor; para Ofício há campo de texto
+    da especialidade). **Costas Largas** automatiza +1 item vestido e +5 espaços de carga.
   - Cada ataque usa **Luta ou Pontaria** (o bônus da perícia é somado sozinho) e tem botões Atacar, Dano e Dano crítico.
 - **Compêndio**: 14 classes (habilidades e poderes de classe), poderes gerais
   (combate, destino, magia, concedidos e Tormenta), magias arcanas/divinas e itens.
@@ -41,8 +43,11 @@ Extensão com **chat de rolagens**, **ficha**, **compêndio de poderes** e **jan
     próximo clique em Dano daquele ataque.
 - **Testes de perícia**: ao clicar em "Rolar" na aba de perícias, abre uma janela de escolha de poderes,
   igual à de ataque. **Engenhosidade** (Inventor e/ou Kliren) soma a Inteligência ao teste por 2 PM
-  (1 PM se você tiver as duas fontes) e **nunca aparece em testes de ataque**. A coluna de atributo
-  da perícia mostra o padrão, mas pode ser alterada (poderes que trocam o atributo).
+  (1 PM se você tiver as duas fontes) e **Audácia** (Bucaneiro, soma o Carisma) — nenhuma das duas
+  aparece em testes de ataque. A coluna de atributo da perícia mostra o padrão, mas pode ser alterada,
+  e há **três linhas de Ofício** com campo para escrever a especialidade (itens podem dar bônus a só um ofício).
+  No **1º nível**, habilidades com custo de 2 ou mais PM só podem ser usadas **uma vez por cena**
+  (o botão "Encerrar efeitos" libera os usos). Magia Ilimitada afeta apenas magias, nunca habilidades.
 - **Usar** (botão em qualquer poder da ficha): gasta os PM e manda o poder para o chat.
 
 ### Poderes com automação (ver `motor.js`)

@@ -323,6 +323,15 @@ export const MECANICAS = [
       return { pericia: b, desc: `${sinal(b)} no teste (Inteligência)` };
     },
   },
+  {
+    id: "audacia", nome: "Audácia", origem: "Bucaneiro", fase: "pericia", pericias: null,
+    disponivel: (f) => doClasse(f, "bucaneiro"),
+    custo: () => faixa(2, 2),
+    aplicar: (f) => {
+      const b = attr(f, "car");
+      return { pericia: b, desc: `${sinal(b)} no teste (Carisma)` };
+    },
+  },
 ];
 
 const porId = (id) => MECANICAS.find((m) => m.id === id);
@@ -332,7 +341,8 @@ export function disponiveis(ficha, fase, pericia) {
   const ativos = ficha.efeitos || {};
   return MECANICAS.filter(
     (m) => m.fase === fase && m.disponivel(ficha) &&
-      (!m.pericias || m.pericias.includes(pericia)) && !ativos[m.id]
+      (!m.pericias || m.pericias.includes(pericia)) && !ativos[m.id] &&
+      podeUsarHabilidade(ficha, m.id, m.custo(ficha).min)
   );
 }
 
@@ -343,13 +353,14 @@ export function ativos(ficha, pericia) {
 
 /** Soma os efeitos escolhidos. escolhas = { [idMecanica]: { pm, modo } } */
 export function resolver(ficha, fase, escolhas) {
-  const r = { pm: 0, atq: 0, margem: 0, mult: 0, pericia: 0, dano: 0, danoDados: [], extraDadoArma: 0, resumo: [], ativar: [] };
+  const r = { pm: 0, atq: 0, margem: 0, mult: 0, pericia: 0, dano: 0, danoDados: [], extraDadoArma: 0, resumo: [], ativar: [], usos: [] };
   for (const [id, esc] of Object.entries(escolhas)) {
     const m = porId(id);
     if (!m) continue;
     const pm = esc.pm ?? m.custo(ficha).min;
     const e = { atq: 0, dano: 0, margem: 0, mult: 0, pericia: 0, danoDados: [], extraDadoArma: 0, ...m.aplicar(ficha, { pm, modo: esc.modo }) };
     r.pm += pm;
+    if (pm >= 2) r.usos.push({ id, pm });
     r.atq += e.atq;
     r.margem += e.margem;
     r.mult += e.mult;
@@ -379,6 +390,37 @@ export function expressaoDano(base, { dano = 0, danoDados = [], extraDadoArma = 
   return partes.join("");
 }
 
+/* ---------- Limite de uso por cena (1º nível, habilidades de 2+ PM) ---------- */
+
+/** No 1º nível, habilidades que custam 2 ou mais PM só podem ser usadas uma vez por cena. */
+export function podeUsarHabilidade(ficha, id, custo) {
+  if (nivelDe(ficha) > 1 || (Number(custo) || 0) < 2) return true;
+  return !((ficha.usosCena || {})[id]);
+}
+
+/** Registra os usos de 2+ PM feitos nesta cena (lista de { id, pm } de resolver). */
+export function marcarUsosCena(ficha, usos) {
+  if (nivelDe(ficha) > 1 || !Array.isArray(usos)) return;
+  ficha.usosCena = ficha.usosCena || {};
+  for (const uso of usos) {
+    if ((Number(uso.pm) || 0) >= 2) ficha.usosCena[uso.id] = true;
+  }
+}
+
+export const encerrarUsosCena = (ficha) => { ficha.usosCena = {}; };
+
+/** Bônus de perícia fornecido por itens vestidos (por ID de perícia). */
+export function bonusPericiaItens(ficha, periciaId) {
+  const alvo = String(periciaId);
+  return (Array.isArray(ficha.itensVestidos) ? ficha.itensVestidos : []).reduce((total, item) => {
+    if (!item || !Array.isArray(item.bonus)) return total;
+    return total + item.bonus.reduce((s, b) => {
+      if (!b || b.pericia !== alvo) return s;
+      return s + (Number(b.valor) || 0);
+    }, 0);
+  }, 0);
+}
+
 /* ---------- Regras derivadas de poderes (fora de ataque/dano) ---------- */
 
 /** Custo em PM para lançar uma magia de cada círculo (Tabela 4-1 do livro). */
@@ -389,8 +431,12 @@ export function bonusCarga(ficha) {
   let bonus = 0;
   if (tem(ficha, "geral-inventario-organizado")) bonus += attr(ficha, "int");
   if (tem(ficha, "origem-mochileiro")) bonus += 5;
+  if (tem(ficha, "geral-costas-largas")) bonus += 5;
   return bonus;
 }
+
+/** Itens vestidos que fornecem benefício: 4, ou 5 com Costas Largas. */
+export const limiteItensVestidos = (ficha) => 4 + (tem(ficha, "geral-costas-largas") ? 1 : 0);
 
 /** Limite de carga em espaços: 10 + 2 por Força (–1 por Força negativa) + bônus. */
 export function limiteEspacos(ficha) {
