@@ -308,6 +308,21 @@ export const MECANICAS = [
     custo: () => faixa(0, 0),
     aplicar: () => ({ atq: 2, margem: 2, desc: "+2 no ataque e +2 na margem de ameaça" }),
   },
+
+  /* Fase "pericia": poderes que só valem em testes de perícia — nunca em testes de ataque. */
+  {
+    id: "engenhosidade", nome: "Engenhosidade", origem: "Inventor / Kliren", fase: "pericia", pericias: null,
+    disponivel: (f) => f.classeId === "inventor" || f.racaId === "kliren",
+    custo: (f) => {
+      const fontes = (f.classeId === "inventor" ? 1 : 0) + (f.racaId === "kliren" ? 1 : 0);
+      const custo = fontes > 1 ? 1 : 2;
+      return faixa(custo, custo);
+    },
+    aplicar: (f) => {
+      const b = attr(f, "int");
+      return { pericia: b, desc: `${sinal(b)} no teste (Inteligência)` };
+    },
+  },
 ];
 
 const porId = (id) => MECANICAS.find((m) => m.id === id);
@@ -328,16 +343,17 @@ export function ativos(ficha, pericia) {
 
 /** Soma os efeitos escolhidos. escolhas = { [idMecanica]: { pm, modo } } */
 export function resolver(ficha, fase, escolhas) {
-  const r = { pm: 0, atq: 0, margem: 0, mult: 0, dano: 0, danoDados: [], extraDadoArma: 0, resumo: [], ativar: [] };
+  const r = { pm: 0, atq: 0, margem: 0, mult: 0, pericia: 0, dano: 0, danoDados: [], extraDadoArma: 0, resumo: [], ativar: [] };
   for (const [id, esc] of Object.entries(escolhas)) {
     const m = porId(id);
     if (!m) continue;
     const pm = esc.pm ?? m.custo(ficha).min;
-    const e = { atq: 0, dano: 0, margem: 0, mult: 0, danoDados: [], extraDadoArma: 0, ...m.aplicar(ficha, { pm, modo: esc.modo }) };
+    const e = { atq: 0, dano: 0, margem: 0, mult: 0, pericia: 0, danoDados: [], extraDadoArma: 0, ...m.aplicar(ficha, { pm, modo: esc.modo }) };
     r.pm += pm;
     r.atq += e.atq;
     r.margem += e.margem;
     r.mult += e.mult;
+    r.pericia += e.pericia;
     r.resumo.push(`${m.nome}${pm ? ` (${pm} PM)` : ""}: ${e.desc}`);
     if (m.sustentado) {
       r.ativar.push({ id, nome: m.nome, pm, atq: e.atq, dano: e.dano, mult: e.mult, danoDados: e.danoDados, desc: e.desc, pericias: m.pericias });

@@ -1,7 +1,7 @@
 import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3/+esm";
 import { rolar, descrever, pareceRolagem } from "./dice.js";
 import {
-  ATRIBUTOS, PERICIAS, ataquePadrao, bonusPericia, bonusTreino,
+  ATRIBUTOS, PERICIAS, ataquePadrao, attrDaPericia, bonusPericia, bonusTreino,
   defesa, fichaPadrao, meioNivel, mesclarFicha, pvPmMaximos,
 } from "./t20.js";
 import { CLASSES } from "./dados/classes.js";
@@ -29,6 +29,7 @@ const intervalo = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const eu = { id: "local", nome: "Aventureiro", cor: "#d1a954", sala: "local" };
 let ficha = fichaPadrao();
 let mensagens = [];
+let subabaAtiva = "personagem";
 
 /* ---------- Catálogo (classes, poderes de classe e poderes gerais) ---------- */
 
@@ -239,6 +240,7 @@ function ativarAba(nome) {
 }
 
 function ativarSubaba(nome) {
+  subabaAtiva = nome;
   for (const b of document.querySelectorAll(".subabas [role=tab]")) {
     b.setAttribute("aria-selected", String(b.id === `subaba-${nome}`));
   }
@@ -301,7 +303,7 @@ function lerEscolhas(raiz, ops) {
   return escolhas;
 }
 
-function montarOpcoes(raiz, ops) {
+function montarOpcoes(raiz, ops, fase = "ataque") {
   const atualizar = () => {
     for (const m of ops) {
       if (!m.requer) continue;
@@ -310,7 +312,7 @@ function montarOpcoes(raiz, ops) {
       cb.disabled = !pai || !pai.checked;
       if (cb.disabled) cb.checked = false;
     }
-    const total = resolver(ficha, "ataque", lerEscolhas(raiz, ops)).pm;
+    const total = resolver(ficha, fase, lerEscolhas(raiz, ops)).pm;
     $("#total-pm", raiz).textContent = `PM a gastar: ${total} de ${ficha.pm.atual}`;
   };
   raiz.onchange = atualizar;   // substitui o ouvinte anterior (a janela é reaproveitada)
@@ -710,15 +712,18 @@ function renderPericias() {
       <li class="pericias-cab"><span></span><span>Perícia</span><span>Total</span><span>½ Nível</span><span>Atributo</span><span>Treino</span><span>Outros</span><span>Rolar</span></li>
       ${PERICIAS.map((p) => {
         const s = ficha.pericias[p.id] || {};
-        const attrValor = Number(ficha.atributos[p.attr]) || 0;
+        const attrId = attrDaPericia(ficha, p);
+        const attrValor = Number(ficha.atributos[attrId]) || 0;
         const treinada = !!s.treinada;
         const total = meio + attrValor + (treinada ? treino : 0) + (Number(s.outros) || 0);
+        const opcoesAttr = ATRIBUTOS.map((a) =>
+          `<option value="${a.id}" ${a.id === attrId ? "selected" : ""}>${a.sigla}</option>`).join("");
         return `<li class="pericia" data-id="${p.id}">
           <input type="checkbox" data-caminho="pericias.${p.id}.treinada" ${treinada ? "checked" : ""} aria-label="Treinado em ${p.nome}">
           <span class="p-nome">${p.nome}${p.somenteTreinada ? " *" : ""}</span>
           <span class="p-col p-total">${sinalNum(total)}</span>
           <span class="p-col p-meio">+${meio}</span>
-          <span class="p-col p-attr">${sinalNum(attrValor)}</span>
+          <select class="p-attr" data-caminho="pericias.${p.id}.attr" aria-label="Atributo de ${p.nome}">${opcoesAttr}</select>
           <span class="p-col p-treino">${treinada ? `+${treino}` : "—"}</span>
           <input type="number" class="p-outros" inputmode="numeric" data-caminho="pericias.${p.id}.outros" value="${esc(s.outros || 0)}" aria-label="Outros bônus de ${p.nome}">
           <button type="button" class="p-rolar" data-pericia="${p.id}" aria-label="Rolar ${p.nome}">${sinalNum(total)}</button>
@@ -759,7 +764,12 @@ function montarFicha() {
   const racas = RACAS.map((r) => `<option value="${r.id}" ${r.id === f.racaId ? "selected" : ""}>${r.nome}</option>`).join("");
 
   $("#painel-ficha").innerHTML = `
-    <div id="sub-personagem" class="sub-painel">
+    <nav class="subabas" role="tablist" aria-label="Partes da ficha">
+      <button type="button" role="tab" id="subaba-personagem" aria-selected="${subabaAtiva === "personagem"}" aria-controls="sub-personagem">Personagem</button>
+      <button type="button" role="tab" id="subaba-poderes" aria-selected="${subabaAtiva === "poderes"}" aria-controls="sub-poderes">Poderes &amp; Magias</button>
+      <button type="button" role="tab" id="subaba-equipamento" aria-selected="${subabaAtiva === "equipamento"}" aria-controls="sub-equipamento">Equipamento</button>
+    </nav>
+    <div id="sub-personagem" class="sub-painel" ${subabaAtiva === "personagem" ? "" : "hidden"}>
       <section class="bloco">
         <h2>Personagem</h2>
         <div class="grade id">
@@ -824,7 +834,7 @@ function montarFicha() {
       </section>
     </div>
 
-    <div id="sub-poderes" class="sub-painel" hidden>
+    <div id="sub-poderes" class="sub-painel" ${subabaAtiva === "poderes" ? "" : "hidden"}>
       <section class="bloco">
         <h2>Habilidades de Raça e Origem</h2>
         <div id="area-raca"></div>
@@ -856,7 +866,7 @@ function montarFicha() {
       </section>
     </div>
 
-    <div id="sub-equipamento" class="sub-painel" hidden>
+    <div id="sub-equipamento" class="sub-painel" ${subabaAtiva === "equipamento" ? "" : "hidden"}>
       <section class="bloco">
         <h2>Itens Vestidos</h2>
         <div id="area-vestidos"></div>
@@ -916,7 +926,8 @@ function atualizarDerivados() {
     if (!li) continue;
     const s = ficha.pericias[p.id] || {};
     const treinada = !!s.treinada;
-    const attrValor = Number(ficha.atributos[p.attr]) || 0;
+    const attrId = attrDaPericia(ficha, p);
+    const attrValor = Number(ficha.atributos[attrId]) || 0;
     const total = meio + attrValor + (treinada ? treino : 0) + (Number(s.outros) || 0);
     li.classList.toggle("treinada", treinada);
     const totalEl = $(".p-total", li);
@@ -925,7 +936,7 @@ function atualizarDerivados() {
     const treinoEl = $(".p-treino", li);
     if (totalEl) totalEl.textContent = sinalNum(total);
     if (meioEl) meioEl.textContent = `+${meio}`;
-    if (attrEl) attrEl.textContent = sinalNum(attrValor);
+    if (attrEl) attrEl.title = `${sigla(attrId)} ${sinalNum(attrValor)}`;
     if (treinoEl) treinoEl.textContent = treinada ? `+${treino}` : "—";
     const botao = $(".p-rolar", li);
     botao.textContent = sinalNum(total);
@@ -962,6 +973,35 @@ function acaoAtaque(acao, i) {
   } else if (acao === "atacar") atacar(i);
   else if (acao === "dano") dano(i, false);
   else if (acao === "critico") dano(i, true);
+}
+
+/* ---------- Teste de perícia com escolha de poderes ---------- */
+
+function rolarPericia(id) {
+  const p = periciaDe(id);
+  if (!p) return;
+  const ops = disponiveis(ficha, "pericia", null); // Engenhosidade nunca aparece em ataque (fase diferente).
+  if (!ops.length) return executarPericia(p, resolver(ficha, "pericia", {}));
+  abrirJanela({
+    titulo: `Perícia: ${p.nome}`,
+    subtitulo: `PM atuais: ${ficha.pm.atual}`,
+    corpo: corpoOpcoes(ops, []),
+    rotulo: "Rolar perícia",
+    aoMontar: (raiz) => montarOpcoes(raiz, ops, "pericia"),
+    aoConfirmar: (raiz) => {
+      const r = resolver(ficha, "pericia", lerEscolhas(raiz, ops));
+      if (r.pm > ficha.pm.atual) return `PM insuficientes: você tem ${ficha.pm.atual} e a escolha custa ${r.pm}.`;
+      executarPericia(p, r);
+      return null;
+    },
+  });
+}
+
+function executarPericia(p, r) {
+  gastarPM(r.pm);
+  const bonus = bonusPericia(ficha, p) + r.pericia;
+  salvarFicha();
+  rolarEPublicar(`1d20${exprBonus(bonus)}`, p.nome, { extra: r.resumo });
 }
 
 function ligarEventosFicha() {
@@ -1001,9 +1041,14 @@ function ligarEventosFicha() {
     const botao = e.target.closest("button");
     if (!botao) return;
 
+    const subaba = botao.closest(".subabas [role=tab]");
+    if (subaba) {
+      ativarSubaba(subaba.id.replace("subaba-", ""));
+      return;
+    }
+
     if (botao.dataset.pericia) {
-      const p = periciaDe(botao.dataset.pericia);
-      rolarEPublicar(`1d20${exprBonus(bonusPericia(ficha, p))}`, p.nome);
+      rolarPericia(botao.dataset.pericia);
     } else if (botao.dataset.acao) {
       acaoAtaque(botao.dataset.acao, Number(botao.closest(".ataque").dataset.i));
     } else if (botao.id === "novo-ataque") {
@@ -1190,9 +1235,6 @@ function ligarEventosCompendio() {
 function ligarEventosChat() {
   for (const b of document.querySelectorAll(".abas [role=tab]")) {
     b.addEventListener("click", () => ativarAba(b.id.replace("aba-", "")));
-  }
-  for (const b of document.querySelectorAll(".subabas [role=tab]")) {
-    b.addEventListener("click", () => ativarSubaba(b.id.replace("subaba-", "")));
   }
 
   for (const b of document.querySelectorAll("[data-dado]")) {

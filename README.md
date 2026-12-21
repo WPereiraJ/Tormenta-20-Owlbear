@@ -35,6 +35,10 @@ Extensão com **chat de rolagens**, **ficha**, **compêndio de poderes** e **jan
     ataques e danos, até você encerrar.
   - Bônus de dano escolhidos no ataque (ex.: Ataque Especial no dano, Golpe Divino) ficam guardados e entram no
     próximo clique em Dano daquele ataque.
+- **Testes de perícia**: ao clicar em "Rolar" na aba de perícias, abre uma janela de escolha de poderes,
+  igual à de ataque. **Engenhosidade** (Inventor e/ou Kliren) soma a Inteligência ao teste por 2 PM
+  (1 PM se você tiver as duas fontes) e **nunca aparece em testes de ataque**. A coluna de atributo
+  da perícia mostra o padrão, mas pode ser alterada (poderes que trocam o atributo).
 - **Usar** (botão em qualquer poder da ficha): gasta os PM e manda o poder para o chat.
 
 ### Poderes com automação (ver `motor.js`)

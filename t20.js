@@ -52,10 +52,15 @@ export function bonusTreino(nivel) {
   return 2;
 }
 
+/** Atributo usado na perícia: o padrão, ou a substituição escolhida na ficha. */
+export function attrDaPericia(ficha, pericia) {
+  return (ficha.pericias && ficha.pericias[pericia.id] && ficha.pericias[pericia.id].attr) || pericia.attr;
+}
+
 /** Bônus de teste = meio nível + atributo + treino + outros */
 export function bonusPericia(ficha, pericia) {
   const estado = ficha.pericias[pericia.id] || {};
-  const attr = Number(ficha.atributos[pericia.attr]) || 0;
+  const attr = Number(ficha.atributos[attrDaPericia(ficha, pericia)]) || 0;
   const treino = estado.treinada ? bonusTreino(ficha.nivel) : 0;
   return meioNivel(ficha.nivel) + attr + treino + (Number(estado.outros) || 0);
 }
