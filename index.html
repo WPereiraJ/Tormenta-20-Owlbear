@@ -13,6 +13,7 @@
   <nav class="abas" role="tablist">
     <button type="button" role="tab" id="aba-chat" aria-selected="true" aria-controls="painel-chat">Chat</button>
     <button type="button" role="tab" id="aba-ficha" aria-selected="false" aria-controls="painel-ficha">Ficha</button>
+    <button type="button" role="tab" id="aba-compendio" aria-selected="false" aria-controls="painel-compendio">Compêndio</button>
   </nav>
 
   <section id="painel-chat" role="tabpanel" aria-labelledby="aba-chat">
@@ -33,6 +34,25 @@
   </section>
 
   <section id="painel-ficha" role="tabpanel" aria-labelledby="aba-ficha" hidden></section>
+
+  <section id="painel-compendio" role="tabpanel" aria-labelledby="aba-compendio" hidden>
+    <div class="filtros">
+      <input id="busca" type="search" placeholder="Buscar poder ou habilidade" aria-label="Buscar">
+      <select id="filtro" aria-label="Filtrar por origem"></select>
+    </div>
+    <ul id="lista-compendio"></ul>
+  </section>
+
+  <dialog id="janela">
+    <h2 id="janela-titulo"></h2>
+    <p id="janela-sub" class="resumo"></p>
+    <div id="janela-corpo"></div>
+    <p id="janela-erro" role="alert"></p>
+    <div class="janela-botoes">
+      <button type="button" id="janela-cancelar">Cancelar</button>
+      <button type="button" id="janela-ok" class="primario"></button>
+    </div>
+  </dialog>
 
   <script type="module" src="app.js"></script>
 </body>

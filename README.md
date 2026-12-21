@@ -1,48 +1,73 @@
 # Tormenta 20 para Owlbear Rodeo
 
-Extensão com **chat de rolagens** e **ficha de Tormenta 20**, sem sair do Owlbear.
-Não precisa de build: são arquivos estáticos (HTML, CSS e JS).
+Extensão com **chat de rolagens**, **ficha**, **compêndio de poderes** e **janelas de uso de poderes**
+(como as do Foundry), tudo dentro do Owlbear. Não precisa de build: são arquivos estáticos.
 
 ## O que já tem
 
-- **Chat**: todos os jogadores veem as rolagens em tempo real, com o nome e a cor de cada um.
-  - Botões de d4 a d100.
-  - Digite `2d6+3` (ou `/r 1d20+5`) para rolar. Qualquer outro texto vira mensagem normal.
-- **Ficha**: nome, raça, classe, nível, PV, PM, Defesa, 6 atributos, 29 perícias, ataques e anotações.
-  - Teste de perícia = 1d20 + meio nível + atributo + treino (+2, +4 ou +6) + outros.
-  - Clique no bônus de uma perícia para rolar direto no chat.
-  - Ataques: **Atacar** (1d20 + bônus, com aviso de crítico pela margem), **Dano** e **Dano crítico** (multiplica o total pelo multiplicador).
-  - A ficha é salva no navegador e também na sala (quando o Owlbear permite). Há backup por texto (Exportar/Importar).
+- **Chat**: rolagens em tempo real para todos os jogadores. Botões de d4 a d100, `2d6+3` ou `/r 1d20+5`.
+- **Ficha**: personagem, PV/PM, Defesa, atributos, 29 perícias, ataques e anotações.
+  - Escolha a **classe** e o **nível**; o botão "Calcular PV e PM máximos" usa a tabela da classe.
+  - Mostra as **habilidades de classe** liberadas até o nível atual.
+  - Cada ataque usa **Luta ou Pontaria** (o bônus da perícia é somado sozinho) e tem botões Atacar, Dano e Dano crítico.
+- **Compêndio**: 14 classes (habilidades e 290 poderes de classe) e 162 poderes gerais
+  (combate, destino, magia, concedidos e Tormenta). Busca, filtro, "Enviar ao chat" e "Adicionar à ficha".
+- **Janela de poderes**: ao atacar, aparecem só os poderes que se aplicam àquele ataque (pela classe, nível,
+  poderes escolhidos e perícia usada). Você marca os que vai usar, escolhe quantos PM gastar e o PM é descontado.
+  - Poderes que duram a cena (Fúria, Duelo, Marca da Presa) ficam ativos na ficha e entram sozinhos nos próximos
+    ataques e danos, até você encerrar.
+  - Bônus de dano escolhidos no ataque (ex.: Ataque Especial no dano, Golpe Divino) ficam guardados e entram no
+    próximo clique em Dano daquele ataque.
+- **Usar** (botão em qualquer poder da ficha): gasta os PM e manda o poder para o chat.
+
+### Poderes com automação (ver `motor.js`)
+
+Ataque Especial e Romper Resistências (Guerreiro), Golpe Divino (Paladino), Fúria e Golpe Poderoso (Bárbaro),
+Duelo, Investida Destruidora (Cavaleiro), Touché (Bucaneiro), Marca da Presa (Caçador), Ataque Furtivo (Ladino),
+Ataque Poderoso, Combate Defensivo e Carga de Cavalaria (poderes gerais).
+Os demais poderes aparecem na ficha e no chat pelo botão **Usar**. Para automatizar outro, copie um bloco de
+`MECANICAS` em `motor.js` e ajuste: quando aparece (`disponivel`, `pericias`, `fase`), quanto custa (`custo`)
+e o que faz (`aplicar`).
+
+Aproximações a conferir: "dano +1 passo" (Touché, Campeão, Mestre em Arma) não é calculado, só avisado no chat;
+o dano crítico multiplica o total rolado.
 
 ## Como colocar no ar
 
-A extensão precisa estar hospedada em um endereço público (HTTPS).
-O jeito mais simples é Vercel, Netlify ou Cloudflare Pages: arraste esta pasta ou conecte um repositório do GitHub.
-Os arquivos `vercel.json` e `_headers` já liberam o acesso do Owlbear (CORS).
+Hospede a pasta em um endereço público (HTTPS), na **raiz** do domínio: Vercel, Netlify ou Cloudflare Pages
+(`vercel.json` e `_headers` já liberam o CORS que o Owlbear exige). Em subcaminho, troque os caminhos do
+`manifest.json` por URLs completas.
 
-Hospede na **raiz** do domínio. Se for usar um subcaminho (ex.: `usuario.github.io/projeto/`),
-troque os caminhos do `manifest.json` (`/icon.svg`, `/index.html`) pelas URLs completas.
+No Owlbear: perfil, Extensions, Add Extension e cole `https://seu-site/manifest.json`.
+Cada jogador precisa instalar. Para testar local: `python3 -m http.server 8000` e use `http://localhost:8000/manifest.json`.
 
-## Como instalar no Owlbear
+## Conteúdo do livro
 
-1. No Owlbear Rodeo, abra o perfil e vá em **Extensions**.
-2. Clique em **Add Extension** e cole a URL do manifest, por exemplo `https://seu-site.vercel.app/manifest.json`.
-3. Entre na sala: o ícone do d20 aparece na barra de ações. Cada jogador precisa instalar a extensão.
+Projeto para uso pessoal, com o seu grupo. Os dados de classes e poderes vêm do texto de regras do livro
+Tormenta20 Jogo do Ano. O arquivo `OGL.txt` guarda a licença que o próprio livro cita; pode deixar na pasta.
 
-Para testar localmente: `python3 -m http.server 8000` nesta pasta e use `http://localhost:8000/manifest.json`.
+## Qualidade do texto extraído
+
+Os textos foram extraídos automaticamente das páginas em duas colunas (`ferramentas/`). Foram conferidos contra
+o texto bruto do livro, mas podem restar pequenas falhas (uma letra solta, um "a" ou "e" perdido). Se notar algo,
+corrija em `dados/classes.js` ou `dados/poderes-gerais.js`. Pré-requisitos, nomes e níveis foram separados por regra
+e merecem uma passada de olho.
 
 ## Estrutura
 
 | Arquivo | Função |
 | --- | --- |
-| `manifest.json` | Registro da extensão no Owlbear |
-| `index.html`, `style.css` | Interface (abas Chat e Ficha) |
-| `app.js` | Chat (broadcast), ficha e integração com o SDK |
-| `dice.js` | Rolagem de dados e leitura de expressões |
-| `t20.js` | Regras e dados de Tormenta 20 (atributos, perícias, cálculos) |
+| `manifest.json`, `icon.svg` | Registro da extensão no Owlbear |
+| `index.html`, `style.css` | Interface (Chat, Ficha, Compêndio e janela de poderes) |
+| `app.js` | Interface, chat (broadcast) e integração com o SDK |
+| `motor.js` | Motor de poderes (quando aparecem e o que fazem) |
+| `dice.js` | Rolagem de dados |
+| `t20.js` | Regras básicas (atributos, perícias, cálculos) |
+| `dados/` | Classes e poderes gerais |
+| `ferramentas/` | Scripts que extraíram os dados do PDF |
+| `OGL.txt` | Licença citada no livro (opcional) |
 
 ## Próximos passos
 
-- `t20.js` é o lugar para poderes, classes e magias (um arquivo de dados por categoria + busca no app).
-- Sobre o conteúdo do livro: textos e tabelas são da Jambô Editora, então confira a política de licença
-  antes de publicar a extensão com esse conteúdo.
+- Ficha ligada ao token (menu de contexto "Abrir ficha", PV e PM sobre o token).
+- Magias, raças e itens; mais poderes automatizados; iniciativa e combate.

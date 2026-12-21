@@ -65,13 +65,14 @@ export function defesa(ficha) {
   return 10 + (Number(ficha.atributos.des) || 0) + (Number(ficha.defesaBonus) || 0);
 }
 
-export const ataquePadrao = () => ({ nome: "", bonus: 0, dano: "1d6", margem: 20, mult: 2 });
+export const ataquePadrao = () => ({ nome: "", pericia: "luta", bonus: 0, dano: "1d6", margem: 20, mult: 2, pendente: null });
 
 export function fichaPadrao() {
   return {
     nome: "",
     raca: "",
     classe: "",
+    classeId: "",
     nivel: 1,
     atributos: { for: 0, des: 0, con: 0, int: 0, sab: 0, car: 0 },
     pv: { atual: 0, max: 0 },
@@ -79,6 +80,8 @@ export function fichaPadrao() {
     defesaBonus: 0,
     pericias: {},
     ataques: [],
+    poderes: [],
+    efeitos: {},
     notas: "",
   };
 }
@@ -92,8 +95,20 @@ export function mesclarFicha(salva) {
   f.pv = { ...base.pv, ...(salva.pv || {}) };
   f.pm = { ...base.pm, ...(salva.pm || {}) };
   f.pericias = salva.pericias && typeof salva.pericias === "object" ? salva.pericias : {};
+  f.poderes = Array.isArray(salva.poderes) ? salva.poderes.filter((p) => typeof p === "string") : [];
+  f.efeitos = salva.efeitos && typeof salva.efeitos === "object" ? salva.efeitos : {};
   f.ataques = Array.isArray(salva.ataques)
     ? salva.ataques.map((a) => ({ ...ataquePadrao(), ...a }))
     : [];
   return f;
+}
+
+/** PV e PM máximos a partir da classe (PM sem o atributo-chave de conjuradores). */
+export function pvPmMaximos(ficha, classe) {
+  const n = Math.max(1, Math.min(20, Math.round(Number(ficha.nivel)) || 1));
+  const con = Number(ficha.atributos.con) || 0;
+  return {
+    pv: classe.pvInicial + con + (n - 1) * (classe.pvNivel + con),
+    pm: classe.pmNivel * n,
+  };
 }

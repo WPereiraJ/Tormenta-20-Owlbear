@@ -2,8 +2,11 @@ import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3/+esm";
 import { rolar, descrever, pareceRolagem } from "./dice.js";
 import {
   ATRIBUTOS, PERICIAS, ataquePadrao, bonusPericia, bonusTreino,
-  defesa, fichaPadrao, meioNivel, mesclarFicha,
+  defesa, fichaPadrao, meioNivel, mesclarFicha, pvPmMaximos,
 } from "./t20.js";
+import { CLASSES } from "./dados/classes.js";
+import { PODERES_GERAIS } from "./dados/poderes-gerais.js";
+import { disponiveis, ativos, resolver, expressaoDano } from "./motor.js";
 
 const CANAL = "br.tormenta20.owlbear/chat";
 const META = "br.tormenta20.owlbear/ficha-";
@@ -14,10 +17,36 @@ const esc = (s) =>
 const sinalNum = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 const exprBonus = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const sigla = (id) => ATRIBUTOS.find((a) => a.id === id).sigla;
+const slug = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const intervalo = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
 const eu = { id: "local", nome: "Aventureiro", cor: "#d1a954", sala: "local" };
 let ficha = fichaPadrao();
 let mensagens = [];
+
+/* ---------- Catálogo (classes, poderes de classe e poderes gerais) ---------- */
+
+const ROTULO_CATEGORIA = {
+  combate: "Poder de combate", destino: "Poder de destino", magia: "Poder de magia",
+  concedidos: "Poder concedido", tormenta: "Poder da Tormenta",
+};
+const CATALOGO = [];
+for (const c of CLASSES) {
+  for (const h of c.habilidades) {
+    CATALOGO.push({ id: `${c.id}-hab-${slug(h.nome)}`, nome: h.nome, tipo: "habilidade", grupo: `classe:${c.id}`,
+      origem: `${c.nome}, habilidade de classe`, texto: h.texto, prereq: "" });
+  }
+  for (const p of c.poderes) {
+    CATALOGO.push({ id: p.id, nome: p.nome, tipo: "poder", grupo: `classe:${c.id}`,
+      origem: `${c.nome}, poder de classe`, texto: p.texto, prereq: p.prerequisitos });
+  }
+}
+for (const p of PODERES_GERAIS) {
+  CATALOGO.push({ id: p.id, nome: p.nome, tipo: "poder", grupo: `geral:${p.categoria}`,
+    origem: ROTULO_CATEGORIA[p.categoria] + (p.deuses ? ` (${p.deuses})` : ""), texto: p.texto, prereq: p.prerequisitos });
+}
+const POR_ID = new Map(CATALOGO.map((i) => [i.id, i]));
+const classeAtual = () => CLASSES.find((c) => c.id === ficha.classeId);
 
 /* ---------- Armazenamento ---------- */
 
@@ -58,16 +87,17 @@ function sanitizar(m) {
     nome: s(m.nome, 40) || "?",
     cor: /^#[0-9a-f]{3,8}$/i.test(m.cor) ? m.cor : "#d1a954",
     ts: num(m.ts) || Date.now(),
-    tipo: m.tipo === "rolagem" ? "rolagem" : "texto",
-    rotulo: s(m.rotulo, 60),
-    expr: s(m.expr, 80),
+    tipo: ["rolagem", "poder"].includes(m.tipo) ? m.tipo : "texto",
+    rotulo: s(m.rotulo, 80),
+    expr: s(m.expr, 120),
     detalhe: s(m.detalhe, 300),
     mult: num(m.mult) || 1,
     total: num(m.total),
     natural: m.natural == null ? null : num(m.natural),
     critico: !!m.critico,
     ataque: !!m.ataque,
-    texto: s(m.texto, 500),
+    texto: s(m.texto, 700),
+    extra: Array.isArray(m.extra) ? m.extra.slice(0, 8).map((e) => s(e, 200)) : [],
   };
 }
 
@@ -96,6 +126,10 @@ function renderMensagem(m) {
 
   if (m.tipo === "texto") {
     li.append(criar("p", "msg-texto", m.texto));
+  } else if (m.tipo === "poder") {
+    li.append(criar("div", "msg-titulo", m.rotulo));
+    if (m.detalhe) li.append(criar("div", "msg-detalhe", m.detalhe));
+    li.append(criar("p", "msg-texto", m.texto));
   } else {
     const linha = criar("div", "msg-rolagem");
     linha.append(criar("span", "msg-rotulo", m.rotulo || m.expr), criar("strong", "msg-total", String(m.total)));
@@ -104,6 +138,7 @@ function renderMensagem(m) {
     const tag = etiqueta(m);
     if (tag) li.append(criar("span", "msg-tag", tag));
   }
+  for (const e of m.extra) li.append(criar("p", "msg-extra", e));
   $("#log").append(li);
   rolarParaFim();
 }
@@ -128,8 +163,7 @@ function publicar(m) {
 }
 
 function avisar(texto) {
-  const li = criar("li", "msg aviso", texto);
-  $("#log").append(li);
+  $("#log").append(criar("li", "msg aviso", texto));
   rolarParaFim();
 }
 
@@ -142,7 +176,7 @@ const base = () => ({
 });
 
 /** Rola, monta a mensagem e envia para todos. */
-function rolarEPublicar(expr, rotulo, { margem = null, multiplicar = 1, ataque = false } = {}) {
+function rolarEPublicar(expr, rotulo, { margem = null, multiplicar = 1, ataque = false, extra = [] } = {}) {
   let r;
   try {
     r = rolar(expr);
@@ -163,6 +197,7 @@ function rolarEPublicar(expr, rotulo, { margem = null, multiplicar = 1, ataque =
     natural: r.natural,
     ataque,
     critico: ataque && margem !== null && r.natural !== null && r.natural >= margem,
+    extra,
   });
 }
 
@@ -172,12 +207,202 @@ function ativarAba(nome) {
   for (const b of document.querySelectorAll("[role=tab]")) {
     b.setAttribute("aria-selected", String(b.id === `aba-${nome}`));
   }
-  $("#painel-chat").hidden = nome !== "chat";
-  $("#painel-ficha").hidden = nome !== "ficha";
+  for (const painel of ["chat", "ficha", "compendio"]) $(`#painel-${painel}`).hidden = painel !== nome;
   if (nome === "chat") {
     $("#aba-chat").classList.remove("novo");
     rolarParaFim();
   }
+}
+
+/* ---------- Janela de escolhas ---------- */
+
+function abrirJanela({ titulo, subtitulo = "", corpo, rotulo, aoMontar, aoConfirmar }) {
+  const janela = $("#janela");
+  $("#janela-titulo").textContent = titulo;
+  $("#janela-sub").textContent = subtitulo;
+  $("#janela-corpo").innerHTML = corpo;
+  $("#janela-erro").textContent = "";
+  $("#janela-ok").textContent = rotulo;
+  if (aoMontar) aoMontar($("#janela-corpo"));
+  $("#janela-ok").onclick = () => {
+    const erro = aoConfirmar($("#janela-corpo"));
+    if (erro) { $("#janela-erro").textContent = erro; return; }
+    janela.close();
+  };
+  $("#janela-cancelar").onclick = () => janela.close();
+  janela.showModal();
+}
+
+function corpoOpcoes(ops, listaAtivos) {
+  const linhas = ops.map((m) => {
+    const c = m.custo(ficha);
+    const variavel = c.max > c.min;
+    const pm = variavel
+      ? `<select data-pm="${m.id}" aria-label="PM para ${esc(m.nome)}">${intervalo(c.min, c.max).map((n) => `<option value="${n}">${n} PM</option>`).join("")}</select>`
+      : `<span class="custo">${c.min > 0 ? `${c.min} PM` : "grátis"}</span>`;
+    const modos = m.modos
+      ? `<select data-modo="${m.id}" aria-label="Como dividir o bônus">${m.modos.map((o) => `<option value="${o.id}">${esc(o.rotulo)}</option>`).join("")}</select>`
+      : "";
+    return `
+      <div class="opcao">
+        <label class="opcao-nome"><input type="checkbox" data-op="${m.id}">
+          <b>${esc(m.nome)}</b> <small>${esc(m.origem)}${m.sustentado ? ", dura a cena" : ""}</small></label>
+        <div class="opcao-extra">${pm}${modos}</div>
+        ${m.condicao ? `<p class="condicao">Só vale se: ${esc(m.condicao)}</p>` : ""}
+      </div>`;
+  }).join("");
+  const ja = listaAtivos.length
+    ? `<p class="resumo">Já ativos neste ataque: ${listaAtivos.map((e) => esc(`${e.nome} (${e.desc})`)).join("; ")}.</p>`
+    : "";
+  return `${ja}${linhas}<p class="total-pm" id="total-pm"></p>`;
+}
+
+function lerEscolhas(raiz, ops) {
+  const escolhas = {};
+  for (const m of ops) {
+    if (!$(`[data-op="${m.id}"]`, raiz).checked) continue;
+    const pm = $(`[data-pm="${m.id}"]`, raiz);
+    const modo = $(`[data-modo="${m.id}"]`, raiz);
+    escolhas[m.id] = { pm: pm ? Number(pm.value) : m.custo(ficha).min, modo: modo ? modo.value : undefined };
+  }
+  return escolhas;
+}
+
+function montarOpcoes(raiz, ops) {
+  const atualizar = () => {
+    for (const m of ops) {
+      if (!m.requer) continue;
+      const pai = $(`[data-op="${m.requer}"]`, raiz);
+      const cb = $(`[data-op="${m.id}"]`, raiz);
+      cb.disabled = !pai || !pai.checked;
+      if (cb.disabled) cb.checked = false;
+    }
+    const total = resolver(ficha, "ataque", lerEscolhas(raiz, ops)).pm;
+    $("#total-pm", raiz).textContent = `PM a gastar: ${total} de ${ficha.pm.atual}`;
+  };
+  raiz.onchange = atualizar;   // substitui o ouvinte anterior (a janela é reaproveitada)
+  atualizar();
+}
+
+/* ---------- Ataque e dano ---------- */
+
+const periciaDe = (id) => PERICIAS.find((p) => p.id === id);
+const nomeAtaque = (a) => a.nome.trim() || "Ataque";
+
+function bonusAtaque(a) {
+  return bonusPericia(ficha, periciaDe(a.pericia)) + (Number(a.bonus) || 0);
+}
+
+function gastarPM(n) {
+  ficha.pm.atual = Math.max(0, ficha.pm.atual - n);
+  sincronizarCampos();
+}
+
+function guardarEfeitos(lista) {
+  for (const e of lista) ficha.efeitos[e.id] = e;
+}
+
+function atacar(i) {
+  const a = ficha.ataques[i];
+  const ops = disponiveis(ficha, "ataque", a.pericia);
+  if (!ops.length) return executarAtaque(i, resolver(ficha, "ataque", {}));
+  abrirJanela({
+    titulo: `Ataque: ${nomeAtaque(a)}`,
+    subtitulo: `${periciaDe(a.pericia).nome}. PM atuais: ${ficha.pm.atual}`,
+    corpo: corpoOpcoes(ops, ativos(ficha, a.pericia)),
+    rotulo: "Rolar ataque",
+    aoMontar: (raiz) => montarOpcoes(raiz, ops),
+    aoConfirmar: (raiz) => {
+      const r = resolver(ficha, "ataque", lerEscolhas(raiz, ops));
+      if (r.pm > ficha.pm.atual) return `PM insuficientes: você tem ${ficha.pm.atual} e a escolha custa ${r.pm}.`;
+      executarAtaque(i, r);
+      return null;
+    },
+  });
+}
+
+function executarAtaque(i, r) {
+  const a = ficha.ataques[i];
+  const jaAtivos = ativos(ficha, a.pericia);           // efeitos que já estavam ativos
+  guardarEfeitos(r.ativar);
+  gastarPM(r.pm);
+  const bonus = bonusAtaque(a) + r.atq + jaAtivos.reduce((s, e) => s + e.atq, 0);
+  const margem = Math.max(2, (Number(a.margem) || 20) - r.margem);
+  a.pendente = r.dano || r.danoDados.length || r.extraDadoArma
+    ? { dano: r.dano, danoDados: r.danoDados, extraDadoArma: r.extraDadoArma } : null;
+  const extra = [...jaAtivos.map((e) => `${e.nome} (ativo): ${e.desc}`), ...r.resumo];
+  renderPoderes();
+  renderAtaques();
+  salvarFicha();
+  rolarEPublicar(`1d20${exprBonus(bonus)}`, `Ataque: ${nomeAtaque(a)}`, { ataque: true, margem, extra });
+}
+
+function dano(i, critico) {
+  const a = ficha.ataques[i];
+  const ops = disponiveis(ficha, "dano", a.pericia);
+  if (!ops.length) return executarDano(i, critico, resolver(ficha, "dano", {}));
+  abrirJanela({
+    titulo: `${critico ? "Dano crítico" : "Dano"}: ${nomeAtaque(a)}`,
+    subtitulo: `PM atuais: ${ficha.pm.atual}`,
+    corpo: corpoOpcoes(ops, []),
+    rotulo: "Rolar dano",
+    aoMontar: (raiz) => montarOpcoes(raiz, ops),
+    aoConfirmar: (raiz) => {
+      const r = resolver(ficha, "dano", lerEscolhas(raiz, ops));
+      if (r.pm > ficha.pm.atual) return `PM insuficientes: você tem ${ficha.pm.atual} e a escolha custa ${r.pm}.`;
+      executarDano(i, critico, r);
+      return null;
+    },
+  });
+}
+
+function executarDano(i, critico, r) {
+  const a = ficha.ataques[i];
+  const jaAtivos = ativos(ficha, a.pericia);
+  const pend = a.pendente || {};
+  guardarEfeitos(r.ativar);
+  gastarPM(r.pm);
+  const soma = {
+    dano: (pend.dano || 0) + r.dano + jaAtivos.reduce((s, e) => s + e.dano, 0),
+    danoDados: [...(pend.danoDados || []), ...r.danoDados, ...jaAtivos.flatMap((e) => e.danoDados)],
+    extraDadoArma: (pend.extraDadoArma || 0) + r.extraDadoArma,
+  };
+  a.pendente = null;
+  const extra = [...jaAtivos.filter((e) => e.dano || e.danoDados.length).map((e) => `${e.nome} (ativo): ${e.desc}`), ...r.resumo];
+  renderPoderes();
+  renderAtaques();
+  salvarFicha();
+  rolarEPublicar(expressaoDano(a.dano, soma), `${critico ? "Dano crítico" : "Dano"}: ${nomeAtaque(a)}`, {
+    multiplicar: critico ? Math.max(2, Number(a.mult) || 2) : 1,
+    extra,
+  });
+}
+
+/* ---------- Usar um poder qualquer ---------- */
+
+function usarPoder(id) {
+  const it = POR_ID.get(id);
+  if (!it) return;
+  const sugerido = Number((it.texto.match(/(?:gastar|pagar)\s+(\d+)\s*PM/i) || [])[1]) || 0;
+  abrirJanela({
+    titulo: `Usar: ${it.nome}`,
+    subtitulo: `PM atuais: ${ficha.pm.atual}`,
+    corpo: `<label class="campo">PM gastos<input type="number" id="uso-pm" min="0" value="${sugerido}"></label>
+            <p class="sub">${esc(it.texto.slice(0, 260))}${it.texto.length > 260 ? "…" : ""}</p>`,
+    rotulo: "Usar",
+    aoConfirmar: (raiz) => {
+      const pm = Math.max(0, Number($("#uso-pm", raiz).value) || 0);
+      if (pm > ficha.pm.atual) return `PM insuficientes: você tem ${ficha.pm.atual}.`;
+      gastarPM(pm);
+      salvarFicha();
+      publicar({
+        ...base(), tipo: "poder", rotulo: it.nome, detalhe: pm ? `${pm} PM gastos` : "sem custo em PM",
+        texto: it.texto.slice(0, 600),
+      });
+      ativarAba("chat");
+      return null;
+    },
+  });
 }
 
 /* ---------- Ficha ---------- */
@@ -193,6 +418,19 @@ function definir(obj, caminho, valor) {
   atual[ultima] = valor;
 }
 
+const obter = (obj, caminho) => caminho.split(".").reduce((o, c) => (o == null ? o : o[c]), obj);
+
+/** Atualiza os campos da tela com os valores da ficha (menos o campo que está sendo digitado). */
+function sincronizarCampos() {
+  for (const el of document.querySelectorAll("#painel-ficha [data-caminho]")) {
+    if (el === document.activeElement) continue;
+    const v = obter(ficha, el.dataset.caminho);
+    if (el.type === "checkbox") el.checked = !!v;
+    else if (v !== undefined && v !== null) el.value = v;
+  }
+  atualizarDerivados();
+}
+
 function htmlAtaques() {
   if (!ficha.ataques.length) {
     return `<p class="vazio">Nenhum ataque ainda. Adicione sua arma ou ataque natural.</p>`;
@@ -201,11 +439,16 @@ function htmlAtaques() {
     <li class="ataque" data-i="${i}">
       <input type="text" class="a-nome" data-caminho="ataques.${i}.nome" value="${esc(a.nome)}" placeholder="Nome do ataque" aria-label="Nome do ataque">
       <div class="a-campos">
-        <label>Ataque<input type="number" inputmode="numeric" data-caminho="ataques.${i}.bonus" value="${esc(a.bonus)}"></label>
-        <label>Dano<input type="text" data-caminho="ataques.${i}.dano" value="${esc(a.dano)}" placeholder="1d8+2"></label>
+        <label>Perícia<select data-caminho="ataques.${i}.pericia">
+          <option value="luta" ${a.pericia === "luta" ? "selected" : ""}>Luta</option>
+          <option value="pontaria" ${a.pericia === "pontaria" ? "selected" : ""}>Pontaria</option></select></label>
+        <label>Bônus extra<input type="number" inputmode="numeric" data-caminho="ataques.${i}.bonus" value="${esc(a.bonus)}"></label>
         <label>Margem<input type="number" inputmode="numeric" data-caminho="ataques.${i}.margem" value="${esc(a.margem)}"></label>
         <label>Mult.<input type="number" inputmode="numeric" data-caminho="ataques.${i}.mult" value="${esc(a.mult)}"></label>
       </div>
+      <label class="campo">Dano (inclua o atributo, ex.: 1d8+3)<input type="text" data-caminho="ataques.${i}.dano" value="${esc(a.dano)}" placeholder="1d8+3"></label>
+      <span class="a-bonus-total" data-total-ataque="${i}"></span>
+      ${a.pendente ? `<p class="pendente">Bônus guardado para o próximo dano deste ataque.</p>` : ""}
       <div class="a-botoes">
         <button type="button" data-acao="atacar">Atacar</button>
         <button type="button" data-acao="dano">Dano</button>
@@ -213,6 +456,62 @@ function htmlAtaques() {
         <button type="button" class="perigo" data-acao="remover">Remover</button>
       </div>
     </li>`).join("")}</ul>`;
+}
+
+function renderAtaques() {
+  $("#lista-ataques").innerHTML = htmlAtaques();
+  atualizarDerivados();
+}
+
+/** Nível em que uma habilidade aparece na tabela da classe (ou null). */
+function nivelDaHabilidade(classe, nome) {
+  const chave = slug(nome);
+  for (let n = 1; n <= 20; n++) if (slug(classe.tabela[n] || "").includes(chave)) return n;
+  return null;
+}
+
+function renderPoderes() {
+  const c = classeAtual();
+  const nivel = Math.max(1, Math.min(20, Number(ficha.nivel) || 1));
+  const partes = [];
+
+  const efeitos = Object.values(ficha.efeitos);
+  if (efeitos.length) {
+    partes.push(`<div class="chips">${efeitos.map((e) =>
+      `<span class="chip">${esc(e.nome)}: ${esc(e.desc)}<button type="button" data-encerrar="${esc(e.id)}" aria-label="Encerrar ${esc(e.nome)}">×</button></span>`).join("")}</div>
+      <button type="button" data-encerrar-todos>Encerrar efeitos (fim da cena)</button>`);
+  }
+
+  if (c) {
+    let escondidas = 0;
+    const itens = c.habilidades.filter((h) => {
+      const n = nivelDaHabilidade(c, h.nome);
+      if (n && n > nivel) { escondidas++; return false; }
+      return true;
+    }).map((h) => {
+      const n = nivelDaHabilidade(c, h.nome);
+      return `<details><summary>${esc(h.nome)}${n ? `<small>nível ${n}</small>` : ""}</summary><p>${esc(h.texto)}</p></details>`;
+    });
+    partes.push(`<h3 class="sub">Habilidades de ${esc(c.nome)}</h3><div class="habilidades">${itens.join("")}</div>
+      ${escondidas ? `<p class="sub">Mais ${escondidas} habilidade(s) em níveis maiores.</p>` : ""}`);
+  } else {
+    partes.push(`<p class="vazio">Escolha uma classe em Personagem para ver as habilidades.</p>`);
+  }
+
+  partes.push(`<h3 class="sub">Poderes escolhidos</h3>`);
+  if (!ficha.poderes.length) {
+    partes.push(`<p class="vazio">Nenhum poder ainda. Abra a aba Compêndio e use Adicionar à ficha.</p>`);
+  } else {
+    partes.push(`<ul class="lista-poderes">${ficha.poderes.map((id, idx) => {
+      const it = POR_ID.get(id);
+      if (!it) return "";
+      return `<li class="poder"><details><summary>${esc(it.nome)}</summary>
+        ${it.prereq ? `<p class="sub">Pré-requisito: ${esc(it.prereq)}</p>` : ""}<p>${esc(it.texto)}</p></details>
+        <div class="poder-botoes"><button type="button" data-usar="${esc(id)}">Usar</button>
+        <button type="button" class="perigo" data-remover="${idx}" aria-label="Remover ${esc(it.nome)}">×</button></div></li>`;
+    }).join("")}</ul>`);
+  }
+  $("#area-poderes").innerHTML = partes.join("");
 }
 
 function montarFicha() {
@@ -233,13 +532,15 @@ function montarFicha() {
       </li>`;
   }).join("");
 
+  const classes = CLASSES.map((c) => `<option value="${c.id}" ${c.id === f.classeId ? "selected" : ""}>${c.nome}</option>`).join("");
+
   $("#painel-ficha").innerHTML = `
     <section class="bloco">
       <h2>Personagem</h2>
       <div class="grade id">
         <label class="campo">Nome<input type="text" data-caminho="nome" value="${esc(f.nome)}"></label>
         <label class="campo">Raça<input type="text" data-caminho="raca" value="${esc(f.raca)}"></label>
-        <label class="campo">Classe<input type="text" data-caminho="classe" value="${esc(f.classe)}"></label>
+        <label class="campo">Classe<select data-caminho="classeId"><option value="">Escolher</option>${classes}</select></label>
         <label class="campo nivel">Nível<input type="number" min="1" max="20" inputmode="numeric" data-caminho="nivel" value="${esc(f.nivel)}"></label>
       </div>
     </section>
@@ -263,12 +564,19 @@ function montarFicha() {
           <label class="defesa-ajuste">Armadura e outros<input type="number" inputmode="numeric" data-caminho="defesaBonus" value="${esc(f.defesaBonus)}"></label>
         </div>
       </div>
+      <p class="resumo"><button type="button" id="calc-pvpm">Calcular PV e PM máximos</button><br>
+        Usa a classe, o nível e a Constituição. Não inclui bônus de raça, origem ou poderes, nem o atributo-chave de conjuradores.</p>
     </section>
 
     <section class="bloco">
       <h2>Atributos</h2>
       <div class="atributos">${atributos}</div>
       <p class="resumo" id="resumo-nivel"></p>
+    </section>
+
+    <section class="bloco">
+      <h2>Classe e poderes</h2>
+      <div id="area-poderes"></div>
     </section>
 
     <section class="bloco">
@@ -281,7 +589,7 @@ function montarFicha() {
 
     <section class="bloco">
       <h2>Ataques</h2>
-      <div id="lista-ataques">${htmlAtaques()}</div>
+      <div id="lista-ataques"></div>
       <button type="button" id="novo-ataque">Adicionar ataque</button>
     </section>
 
@@ -300,10 +608,12 @@ function montarFicha() {
         <textarea id="backup" aria-label="Texto do backup" placeholder="Exporte para copiar a ficha. Cole aqui e clique em Importar para restaurar."></textarea>
       </details>
     </section>`;
-  atualizarDerivados();
+  renderPoderes();
+  renderAtaques();
 }
 
 function atualizarDerivados() {
+  if (!$("#defesa")) return;
   $("#defesa").textContent = defesa(ficha);
   $("#resumo-nivel").textContent =
     `Meio nível: ${meioNivel(ficha.nivel)}. Bônus de treino: ${sinalNum(bonusTreino(ficha.nivel))}.`;
@@ -322,26 +632,21 @@ function atualizarDerivados() {
     const pct = max > 0 ? Math.max(0, Math.min(100, (atual / max) * 100)) : 0;
     $(`#barra-${k} i`).style.width = `${pct}%`;
   }
+  ficha.ataques.forEach((a, i) => {
+    const alvo = $(`[data-total-ataque="${i}"]`);
+    if (alvo) alvo.textContent = `Teste de ataque: 1d20 ${sinalNum(bonusAtaque(a))} (${periciaDe(a.pericia).nome} + bônus extra)`;
+  });
 }
 
 function acaoAtaque(acao, i) {
-  const a = ficha.ataques[i];
-  if (!a) return;
-  const nome = a.nome.trim() || "Ataque";
+  if (!ficha.ataques[i]) return;
   if (acao === "remover") {
     ficha.ataques.splice(i, 1);
-    $("#lista-ataques").innerHTML = htmlAtaques();
+    renderAtaques();
     salvarFicha();
-  } else if (acao === "atacar") {
-    rolarEPublicar(`1d20${exprBonus(Number(a.bonus) || 0)}`, `Ataque: ${nome}`, {
-      ataque: true,
-      margem: Number(a.margem) || 20,
-    });
-  } else if (acao === "dano") {
-    rolarEPublicar(a.dano, `Dano: ${nome}`);
-  } else if (acao === "critico") {
-    rolarEPublicar(a.dano, `Dano crítico: ${nome}`, { multiplicar: Math.max(2, Number(a.mult) || 2) });
-  }
+  } else if (acao === "atacar") atacar(i);
+  else if (acao === "dano") dano(i, false);
+  else if (acao === "critico") dano(i, true);
 }
 
 function ligarEventosFicha() {
@@ -357,6 +662,12 @@ function ligarEventosFicha() {
     else valor = el.value;
     if (caminho === "nivel") valor = Math.min(20, Math.max(1, Math.round(valor) || 1));
     definir(ficha, caminho, valor);
+    if (caminho === "classeId") {
+      const c = classeAtual();
+      ficha.classe = c ? c.nome : "";
+    }
+    if (caminho === "classeId" || caminho === "nivel") renderPoderes();
+    if (caminho.startsWith("ataques.") && caminho.endsWith(".pericia")) atualizarDerivados();
     atualizarDerivados();
     salvarFicha();
   });
@@ -366,13 +677,35 @@ function ligarEventosFicha() {
     if (!botao) return;
 
     if (botao.dataset.pericia) {
-      const p = PERICIAS.find((x) => x.id === botao.dataset.pericia);
+      const p = periciaDe(botao.dataset.pericia);
       rolarEPublicar(`1d20${exprBonus(bonusPericia(ficha, p))}`, p.nome);
     } else if (botao.dataset.acao) {
       acaoAtaque(botao.dataset.acao, Number(botao.closest(".ataque").dataset.i));
     } else if (botao.id === "novo-ataque") {
       ficha.ataques.push(ataquePadrao());
-      $("#lista-ataques").innerHTML = htmlAtaques();
+      renderAtaques();
+      salvarFicha();
+    } else if (botao.id === "calc-pvpm") {
+      const c = classeAtual();
+      if (!c) { avisar("Escolha uma classe para calcular PV e PM."); ativarAba("chat"); return; }
+      const { pv, pm } = pvPmMaximos(ficha, c);
+      ficha.pv = { atual: pv, max: pv };
+      ficha.pm = { atual: pm, max: pm };
+      sincronizarCampos();
+      salvarFicha();
+    } else if (botao.dataset.usar) {
+      usarPoder(botao.dataset.usar);
+    } else if (botao.dataset.remover) {
+      ficha.poderes.splice(Number(botao.dataset.remover), 1);
+      renderPoderes();
+      salvarFicha();
+    } else if (botao.dataset.encerrar) {
+      delete ficha.efeitos[botao.dataset.encerrar];
+      renderPoderes();
+      salvarFicha();
+    } else if (botao.hasAttribute("data-encerrar-todos")) {
+      ficha.efeitos = {};
+      renderPoderes();
       salvarFicha();
     } else if (botao.id === "exportar") {
       $("#backup").value = JSON.stringify(ficha, null, 2);
@@ -386,6 +719,66 @@ function ligarEventosFicha() {
       }
     }
   });
+}
+
+/* ---------- Compêndio ---------- */
+
+const LIMITE_LISTA = 60;
+
+function montarFiltro() {
+  const grupos = [`<option value="">Tudo</option>`];
+  grupos.push(`<optgroup label="Classes">${CLASSES.map((c) => `<option value="classe:${c.id}">${c.nome}</option>`).join("")}</optgroup>`);
+  grupos.push(`<optgroup label="Poderes gerais">${Object.entries(ROTULO_CATEGORIA).map(([k, v]) => `<option value="geral:${k}">${v}</option>`).join("")}</optgroup>`);
+  $("#filtro").innerHTML = grupos.join("");
+}
+
+function renderCompendio() {
+  const termo = slug($("#busca").value);
+  const filtro = $("#filtro").value;
+  const achados = CATALOGO.filter((i) =>
+    (!filtro || i.grupo === filtro) && (!termo || slug(i.nome).includes(termo)));
+  const visiveis = achados.slice(0, LIMITE_LISTA);
+  $("#lista-compendio").innerHTML = visiveis.map((i) => `
+    <li class="item"><details>
+      <summary>${esc(i.nome)}<small>${esc(i.origem)}</small></summary>
+      ${i.prereq ? `<p class="prereq">Pré-requisito: ${esc(i.prereq)}</p>` : ""}
+      <p>${esc(i.texto)}</p>
+      <div class="item-botoes">
+        <button type="button" data-chat="${esc(i.id)}">Enviar ao chat</button>
+        ${i.tipo === "poder" ? `<button type="button" data-add="${esc(i.id)}">Adicionar à ficha</button>` : ""}
+      </div></details></li>`).join("") +
+    (achados.length > LIMITE_LISTA ? `<li class="mais">Mostrando ${LIMITE_LISTA} de ${achados.length}. Refine a busca.</li>` : "") +
+    (!achados.length ? `<li class="mais">Nada encontrado.</li>` : "");
+}
+
+function ligarEventosCompendio() {
+  montarFiltro();
+  $("#busca").addEventListener("input", renderCompendio);
+  $("#filtro").addEventListener("change", renderCompendio);
+  $("#lista-compendio").addEventListener("click", (e) => {
+    const botao = e.target.closest("button");
+    if (!botao) return;
+    if (botao.dataset.chat) {
+      const i = POR_ID.get(botao.dataset.chat);
+      publicar({
+        ...base(), tipo: "poder", rotulo: i.nome, detalhe: i.origem,
+        texto: (i.prereq ? `Pré-requisito: ${i.prereq}. ` : "") + i.texto.slice(0, 560),
+      });
+      ativarAba("chat");
+    } else if (botao.dataset.add) {
+      const i = POR_ID.get(botao.dataset.add);
+      const repetivel = /outras vezes|várias vezes/i.test(i.texto);
+      if (ficha.poderes.includes(i.id) && !repetivel) {
+        botao.textContent = "Já está na ficha";
+        return;
+      }
+      ficha.poderes.push(i.id);
+      renderPoderes();
+      salvarFicha();
+      botao.textContent = "Adicionado";
+    }
+  });
+  renderCompendio();
 }
 
 /* ---------- Início ---------- */
@@ -419,6 +812,7 @@ async function iniciar() {
   montarFicha();
   ligarEventosChat();
   ligarEventosFicha();
+  ligarEventosCompendio();
   ativarAba("chat");
 }
 

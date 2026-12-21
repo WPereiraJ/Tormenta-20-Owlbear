@@ -187,3 +187,53 @@ details summary { cursor: pointer; font-family: var(--serifa); font-weight: 700;
 @media (prefers-reduced-motion: no-preference) {
   button { transition: border-color 0.12s; }
 }
+
+/* Compêndio */
+#painel-compendio { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.filtros { display: flex; gap: 0.4rem; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--linha); }
+.filtros select { width: 45%; background: var(--tinta); border: 1px solid var(--linha); border-radius: 6px; padding: 0.35rem; color: var(--texto); font: inherit; }
+#lista-compendio { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0.5rem 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.item { background: var(--papel); border-radius: 6px; padding: 0.4rem 0.6rem; }
+.item summary { cursor: pointer; font-weight: 700; font-family: var(--serifa); font-size: 1.05rem; }
+.item summary small { font-family: var(--fonte); font-weight: 400; color: var(--suave); margin-left: 0.4rem; font-size: 0.8rem; }
+.item p { margin: 0.4rem 0; overflow-wrap: anywhere; }
+.item .prereq { color: var(--latao); font-size: 0.9rem; }
+.item-botoes { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.mais { text-align: center; color: var(--suave); padding: 0.4rem; }
+
+/* Poderes na ficha */
+.lista-poderes { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.poder { background: var(--papel); border-radius: 6px; padding: 0.35rem 0.5rem; display: flex; gap: 0.5rem; align-items: flex-start; justify-content: space-between; }
+.poder details { flex: 1; min-width: 0; }
+.poder summary { cursor: pointer; font-weight: 500; }
+.poder p { margin: 0.3rem 0; font-size: 0.92rem; overflow-wrap: anywhere; }
+.poder-botoes { display: flex; gap: 0.3rem; flex-shrink: 0; }
+.habilidades details { background: var(--papel); border-radius: 6px; padding: 0.35rem 0.5rem; margin-bottom: 0.3rem; }
+.habilidades summary { cursor: pointer; font-weight: 500; }
+.habilidades summary small { color: var(--suave); margin-left: 0.3rem; }
+.habilidades p { margin: 0.3rem 0; font-size: 0.92rem; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+.chip { background: #2a2517; border: 1px solid var(--latao); border-radius: 999px; padding: 0.15rem 0.2rem 0.15rem 0.7rem; font-size: 0.88rem; display: inline-flex; gap: 0.3rem; align-items: center; }
+.chip button { border: 0; background: none; padding: 0 0.4rem; font-size: 1rem; }
+.sub { color: var(--suave); font-size: 0.85rem; margin: 0.2rem 0 0.4rem; }
+select.campo-sel, .grade select { background: var(--tinta); border: 1px solid var(--linha); border-radius: 6px; padding: 0.35rem 0.5rem; color: var(--texto); font: inherit; width: 100%; }
+.pendente { margin: 0; font-size: 0.85rem; color: var(--latao); }
+.a-bonus-total { font-size: 0.85rem; color: var(--suave); }
+
+/* Janela de poderes */
+dialog { background: var(--papel); color: var(--texto); border: 1px solid var(--latao); border-radius: 10px; padding: 1rem; width: min(92vw, 380px); max-height: 88vh; overflow-y: auto; }
+dialog::backdrop { background: rgb(8 9 14 / 0.7); }
+dialog h2 { font-family: var(--serifa); margin: 0 0 0.2rem; font-size: 1.25rem; }
+.opcao { border-top: 1px solid var(--linha); padding: 0.5rem 0; }
+.opcao-nome { display: flex; gap: 0.5rem; align-items: center; }
+.opcao-nome small { color: var(--suave); }
+.opcao-extra { display: flex; gap: 0.4rem; margin: 0.3rem 0 0 1.6rem; }
+.opcao-extra select { background: var(--tinta); border: 1px solid var(--linha); border-radius: 6px; padding: 0.25rem; color: var(--texto); font: inherit; }
+.custo { color: var(--latao); font-weight: 700; align-self: center; }
+.condicao { margin: 0.3rem 0 0 1.6rem; font-size: 0.85rem; color: var(--suave); }
+.total-pm { margin: 0.6rem 0 0; font-weight: 700; }
+#janela-erro { color: #f0a9a4; min-height: 1.2rem; margin: 0.4rem 0; }
+.janela-botoes { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.msg-extra { margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--suave); }
+.msg.poder .msg-texto { font-size: 0.92rem; }
+.msg-titulo { font-family: var(--serifa); font-weight: 700; font-size: 1.1rem; }
