@@ -10,8 +10,17 @@ Extensão com **chat de rolagens**, **ficha**, **compêndio de poderes** e **jan
   - Escolha a **classe** e o **nível**; o botão "Calcular PV e PM máximos" usa a tabela da classe.
   - Mostra as **habilidades de classe** liberadas até o nível atual.
   - Cada ataque usa **Luta ou Pontaria** (o bônus da perícia é somado sozinho) e tem botões Atacar, Dano e Dano crítico.
-- **Compêndio**: 14 classes (habilidades e 290 poderes de classe) e 162 poderes gerais
-  (combate, destino, magia, concedidos e Tormenta). Busca, filtro, "Enviar ao chat" e "Adicionar à ficha".
+- **Compêndio**: 14 classes (habilidades e poderes de classe), poderes gerais
+  (combate, destino, magia, concedidos e Tormenta), magias arcanas/divinas e itens.
+  Busca, filtro, "Enviar ao chat" e "Adicionar à ficha".
+- **Raças**: as 17 raças do livro, com ajustes de atributo e habilidades raciais. O botão
+  "Aplicar ajustes fixos de atributo" soma os modificadores fixos; escolhas livres são manuais.
+- **Magias**: seção separada por círculos (1º a 5º), com custo de PM da Tabela 4-1
+  (1/3/6/10/15) e CD calculada pelo atributo-chave da classe. "Lançar" gasta os PM e envia ao chat.
+- **Inventário**: itens com quantidade e espaços, limite de carga (10 + 2 por Força,
+  –1 por Força negativa), aviso de sobrecarga e teto do dobro do limite.
+  **Inventário Organizado** é automático: soma a Inteligência ao limite e faz itens de
+  meio espaço ocuparem 1/4 de espaço.
 - **Janela de poderes**: ao atacar, aparecem só os poderes que se aplicam àquele ataque (pela classe, nível,
   poderes escolhidos e perícia usada). Você marca os que vai usar, escolhe quantos PM gastar e o PM é descontado.
   - Poderes que duram a cena (Fúria, Duelo, Marca da Presa) ficam ativos na ficha e entram sozinhos nos próximos
@@ -22,9 +31,20 @@ Extensão com **chat de rolagens**, **ficha**, **compêndio de poderes** e **jan
 
 ### Poderes com automação (ver `motor.js`)
 
-Ataque Especial e Romper Resistências (Guerreiro), Golpe Divino (Paladino), Fúria e Golpe Poderoso (Bárbaro),
-Duelo, Investida Destruidora (Cavaleiro), Touché (Bucaneiro), Marca da Presa (Caçador), Ataque Furtivo (Ladino),
-Ataque Poderoso, Combate Defensivo e Carga de Cavalaria (poderes gerais).
+Ataque Especial e Romper Resistências (Guerreiro), Golpe Divino (Paladino), Fúria, Golpe Poderoso,
+Crítico Brutal e Investida Imprudente (Bárbaro), Duelo, Investida Destruidora, Montaria Corajosa,
+Torre Armada e Aríete Implacável (Cavaleiro), Touché, Esgrimista e Pistoleiro (Bucaneiro),
+Marca da Presa, Arqueiro e Escaramuça (Caçador), Ataque Furtivo (Ladino), Aspecto do Verão (Druida),
+Valentão (Guerreiro/Lutador), Esgrimista e Arqueiro (Guerreiro), e poderes gerais/concedidos/da Tormenta:
+Ataque Poderoso, Combate Defensivo, Carga de Cavalaria, Estilo de Disparo/Duas Mãos/Uma Arma,
+Ataque Preciso, Mira Apurada, Fúria Divina, Sangue de Ferro, Espada Solar, Urro Divino,
+Conjurar Arma, Armas da Ambição, Visco Rubro e Empunhadura Rubra.
+
+Além disso, `motor.js` calcula automaticamente: limite de carga e espaços (Inventário Organizado),
+bônus de Defesa de poderes fixos (Esquiva, Escamas Dracônicas, Carapaça, Escudeiro,
+Estilo de Uma Arma) e PM extras
+de Poder Mágico, Vontade de Ferro e Bênção do Mana.
+
 Os demais poderes aparecem na ficha e no chat pelo botão **Usar**. Para automatizar outro, copie um bloco de
 `MECANICAS` em `motor.js` e ajuste: quando aparece (`disponivel`, `pericias`, `fase`), quanto custa (`custo`)
 e o que faz (`aplicar`).
@@ -63,11 +83,12 @@ e merecem uma passada de olho.
 | `motor.js` | Motor de poderes (quando aparecem e o que fazem) |
 | `dice.js` | Rolagem de dados |
 | `t20.js` | Regras básicas (atributos, perícias, cálculos) |
-| `dados/` | Classes e poderes gerais |
+| `dados/classes.js`, `dados/poderes-gerais.js` | Classes e poderes gerais |
+| `dados/racas.js`, `dados/itens.js`, `dados/magias.js` | Raças, equipamento/tesouros e magias |
 | `ferramentas/` | Scripts que extraíram os dados do PDF |
 | `OGL.txt` | Licença citada no livro (opcional) |
 
 ## Próximos passos
 
 - Ficha ligada ao token (menu de contexto "Abrir ficha", PV e PM sobre o token).
-- Magias, raças e itens; mais poderes automatizados; iniciativa e combate.
+- Origem e divindade; rolagens de magia com dano/CD; iniciativa e combate.

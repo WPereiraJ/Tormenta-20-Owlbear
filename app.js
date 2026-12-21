@@ -6,7 +6,13 @@ import {
 } from "./t20.js";
 import { CLASSES } from "./dados/classes.js";
 import { PODERES_GERAIS } from "./dados/poderes-gerais.js";
-import { disponiveis, ativos, resolver, expressaoDano } from "./motor.js";
+import { RACAS } from "./dados/racas.js";
+import { ITENS } from "./dados/itens.js";
+import { MAGIAS } from "./dados/magias.js";
+import {
+  disponiveis, ativos, resolver, expressaoDano, CUSTO_MAGIA, cdMagia,
+  limiteEspacos, espacoItem, situacaoCarga, bonusDefesaPoderes, pmMaximoPoderes,
+} from "./motor.js";
 
 const CANAL = "br.tormenta20.owlbear/chat";
 const META = "br.tormenta20.owlbear/ficha-";
@@ -30,6 +36,12 @@ const ROTULO_CATEGORIA = {
   combate: "Poder de combate", destino: "Poder de destino", magia: "Poder de magia",
   concedidos: "Poder concedido", tormenta: "Poder da Tormenta",
 };
+const ROTULO_ITEM = {
+  arma: "Arma", armadura: "Armadura", escudo: "Escudo", "item-geral": "Item geral",
+  "item-superior": "Item superior", pocao: "Poção", pergaminho: "Pergaminho",
+  acessorio: "Acessório", "item-magico": "Item mágico", artefato: "Artefato",
+};
+const ROTULO_MAGIA = { arcana: "Magia arcana", divina: "Magia divina", ambas: "Magia arcana e divina" };
 const CATALOGO = [];
 for (const c of CLASSES) {
   for (const h of c.habilidades) {
@@ -45,7 +57,18 @@ for (const p of PODERES_GERAIS) {
   CATALOGO.push({ id: p.id, nome: p.nome, tipo: "poder", grupo: `geral:${p.categoria}`,
     origem: ROTULO_CATEGORIA[p.categoria] + (p.deuses ? ` (${p.deuses})` : ""), texto: p.texto, prereq: p.prerequisitos });
 }
+for (const m of MAGIAS) {
+  CATALOGO.push({ id: `magia-${m.id}`, nome: m.nome, tipo: "magia", grupo: `magia:${m.tipo}`,
+    origem: `${ROTULO_MAGIA[m.tipo] || "Magia"} ${m.circulo}º círculo${m.escola ? ` • ${m.escola}` : ""}`,
+    texto: m.texto || m.resumo || "", prereq: "", circulo: m.circulo, custo: CUSTO_MAGIA[m.circulo - 1] || 1 });
+}
+for (const i of ITENS) {
+  CATALOGO.push({ id: `item-${i.id}`, nome: i.nome, tipo: "item", grupo: `item:${i.categoria}`,
+    origem: `${ROTULO_ITEM[i.categoria] || i.categoria}${i.preco ? ` • ${i.preco}` : ""}${i.subcategoria ? ` • ${i.subcategoria}` : ""}`,
+    texto: i.descricao || "", prereq: "", espaco: i.espaco, preco: i.preco, categoria: i.categoria });
+}
 const POR_ID = new Map(CATALOGO.map((i) => [i.id, i]));
+const RACA_POR_ID = new Map(RACAS.map((r) => [r.id, r]));
 const classeAtual = () => CLASSES.find((c) => c.id === ficha.classeId);
 
 /* ---------- Armazenamento ---------- */
@@ -328,8 +351,8 @@ function executarAtaque(i, r) {
   gastarPM(r.pm);
   const bonus = bonusAtaque(a) + r.atq + jaAtivos.reduce((s, e) => s + e.atq, 0);
   const margem = Math.max(2, (Number(a.margem) || 20) - r.margem);
-  a.pendente = r.dano || r.danoDados.length || r.extraDadoArma
-    ? { dano: r.dano, danoDados: r.danoDados, extraDadoArma: r.extraDadoArma } : null;
+  a.pendente = r.dano || r.danoDados.length || r.extraDadoArma || r.mult
+    ? { dano: r.dano, danoDados: r.danoDados, extraDadoArma: r.extraDadoArma, mult: r.mult } : null;
   const extra = [...jaAtivos.map((e) => `${e.nome} (ativo): ${e.desc}`), ...r.resumo];
   renderPoderes();
   renderAtaques();
@@ -367,13 +390,14 @@ function executarDano(i, critico, r) {
     danoDados: [...(pend.danoDados || []), ...r.danoDados, ...jaAtivos.flatMap((e) => e.danoDados)],
     extraDadoArma: (pend.extraDadoArma || 0) + r.extraDadoArma,
   };
+  const multExtra = (pend.mult || 0) + r.mult + jaAtivos.reduce((s, e) => s + (e.mult || 0), 0);
   a.pendente = null;
   const extra = [...jaAtivos.filter((e) => e.dano || e.danoDados.length).map((e) => `${e.nome} (ativo): ${e.desc}`), ...r.resumo];
   renderPoderes();
   renderAtaques();
   salvarFicha();
   rolarEPublicar(expressaoDano(a.dano, soma), `${critico ? "Dano crítico" : "Dano"}: ${nomeAtaque(a)}`, {
-    multiplicar: critico ? Math.max(2, Number(a.mult) || 2) : 1,
+    multiplicar: critico ? Math.max(2, (Number(a.mult) || 2) + multExtra) : 1,
     extra,
   });
 }
@@ -514,6 +538,118 @@ function renderPoderes() {
   $("#area-poderes").innerHTML = partes.join("");
 }
 
+/* ---------- Raça, magias e inventário ---------- */
+
+const fmtNum = (n) => String(Math.round(Number(n) * 100) / 100);
+
+function renderRaca() {
+  const r = RACA_POR_ID.get(ficha.racaId);
+  if (!r) {
+    $("#area-raca").innerHTML = `<p class="vazio">Escolha uma raça em Personagem. Ajustes de atributo com escolha livre devem ser feitos manualmente nos campos de atributo.</p>`;
+    return;
+  }
+  $("#area-raca").innerHTML = `
+    <h3 class="sub">${esc(r.nome)} <small>p. ${esc(r.pagina)}</small></h3>
+    <p class="resumo">Atributos: ${esc(r.ajusteTexto || "sem escolha livre")}.</p>
+    <div class="habilidades">${r.habilidades.map((h) =>
+      `<details><summary>${esc(h.nome)}</summary><p>${esc(h.texto)}</p></details>`).join("")}</div>
+    <button type="button" id="aplicar-raca">Aplicar ajustes fixos de atributo</button>`;
+}
+
+function renderMagias() {
+  const cd = cdMagia(ficha);
+  const grupos = [1, 2, 3, 4, 5].map((circulo) => ({
+    circulo,
+    itens: ficha.magias.map((id) => POR_ID.get(id)).filter((i) => i && i.tipo === "magia" && i.circulo === circulo),
+  })).filter((g) => g.itens.length);
+
+  if (!grupos.length) {
+    $("#area-magias").innerHTML = `<p class="vazio">Nenhuma magia ainda. Abra o Compêndio, filtre por magia e use “Adicionar à ficha”.</p>`;
+    return;
+  }
+  $("#area-magias").innerHTML = grupos.map((g) => `
+    <details class="circulo" open>
+      <summary>${g.circulo}º círculo <small>${g.itens.length} magia(s) • ${g.itens[0].custo} PM cada</small></summary>
+      <ul class="lista-poderes">${g.itens.map((i) => `
+        <li class="poder"><details><summary>${esc(i.nome)}</summary>
+          ${i.prereq ? `<p class="sub">Pré-requisito: ${esc(i.prereq)}</p>` : ""}
+          <p>${esc(i.texto)}</p></details>
+          <div class="poder-botoes">
+            <button type="button" data-lancar="${esc(i.id)}">Lançar</button>
+            <button type="button" class="perigo" data-remover-magia="${esc(i.id)}" aria-label="Remover ${esc(i.nome)}">×</button>
+          </div></li>`).join("")}</ul>
+    </details>`).join("") + `<p class="resumo">Custo padrão: 1º 1 PM, 2º 3 PM, 3º 6 PM, 4º 10 PM, 5º 15 PM${cd !== null ? `. CD das magias: ${cd}` : ""}.</p>`;
+}
+
+function lancarMagia(id) {
+  const m = POR_ID.get(id);
+  if (!m || m.tipo !== "magia") return;
+  const cd = cdMagia(ficha);
+  abrirJanela({
+    titulo: `Lançar: ${m.nome}`,
+    subtitulo: `${m.origem}${cd !== null ? ` • CD ${cd}` : ""}. PM atuais: ${ficha.pm.atual}`,
+    corpo: `<label class="campo">PM gastos<input type="number" id="magia-pm" min="0" max="${ficha.pm.atual}" value="${m.custo}"></label>
+            <p class="sub">${esc(m.texto.slice(0, 300))}${m.texto.length > 300 ? "…" : ""}</p>`,
+    rotulo: "Lançar magia",
+    aoConfirmar: (raiz) => {
+      const pm = Math.max(0, Number($("#magia-pm", raiz).value) || 0);
+      if (pm > ficha.pm.atual) return `PM insuficientes: você tem ${ficha.pm.atual}.`;
+      gastarPM(pm);
+      salvarFicha();
+      publicar({
+        ...base(), tipo: "poder", rotulo: `${m.nome} (${m.circulo}º círculo)`,
+        detalhe: `${pm} PM gastos${cd !== null ? ` • CD ${cd}` : ""}`,
+        texto: m.texto.slice(0, 600),
+      });
+      ativarAba("chat");
+      return null;
+    },
+  });
+}
+
+function renderInventario() {
+  if (!ficha.inventario.length) {
+    $("#area-inventario").innerHTML = `<p class="vazio">Inventário vazio. Use o Compêndio para adicionar itens ou “Adicionar item avulso”.</p>`;
+    return;
+  }
+  $("#area-inventario").innerHTML = `<ul class="inventario">${ficha.inventario.map((it, idx) => {
+    const cat = POR_ID.get(it.id);
+    const nome = it.nome || (cat && cat.nome) || it.id;
+    const espaco = espacoItem(ficha, it.espaco);
+    const total = espaco * (Number(it.quantidade) || 1);
+    return `<li class="item-inventario" data-i="${idx}">
+      <input type="text" class="i-nome" data-caminho="inventario.${idx}.nome" value="${esc(nome)}" aria-label="Nome do item">
+      <label>Qtd.<input type="number" min="1" inputmode="numeric" data-caminho="inventario.${idx}.quantidade" value="${esc(it.quantidade || 1)}"></label>
+      <label>Espaço<input type="number" min="0" step="0.25" inputmode="decimal" data-caminho="inventario.${idx}.espaco" value="${esc(it.espaco || 1)}"></label>
+      <span class="i-espaco">${fmtNum(espaco)} espaço(s) cada • ${fmtNum(total)} no total</span>
+      <div class="i-botoes">
+        <button type="button" data-usar-item="${idx}">Usar</button>
+        <button type="button" class="perigo" data-remover-item="${idx}" aria-label="Remover ${esc(nome)}">×</button>
+      </div></li>`;
+  }).join("")}</ul>`;
+}
+
+function atualizarTotaisInventario() {
+  for (const el of document.querySelectorAll(".item-inventario")) {
+    const it = ficha.inventario[Number(el.dataset.i)];
+    if (!it) continue;
+    const espaco = espacoItem(ficha, it.espaco);
+    const total = espaco * (Number(it.quantidade) || 1);
+    const alvo = $(".i-espaco", el);
+    if (alvo) alvo.textContent = `${fmtNum(espaco)} espaço(s) cada • ${fmtNum(total)} no total`;
+  }
+}
+
+function usarItem(idx) {
+  const it = ficha.inventario[idx];
+  if (!it) return;
+  const cat = POR_ID.get(it.id);
+  const nome = it.nome || (cat && cat.nome) || it.id;
+  const texto = it.descricao || (cat && cat.texto) || "";
+  publicar({ ...base(), tipo: "poder", rotulo: nome, detalhe: "Item", texto: texto.slice(0, 600) });
+  ativarAba("chat");
+}
+
 function montarFicha() {
   const f = ficha;
   const atributos = ATRIBUTOS.map((a) => `
@@ -533,16 +669,22 @@ function montarFicha() {
   }).join("");
 
   const classes = CLASSES.map((c) => `<option value="${c.id}" ${c.id === f.classeId ? "selected" : ""}>${c.nome}</option>`).join("");
+  const racas = RACAS.map((r) => `<option value="${r.id}" ${r.id === f.racaId ? "selected" : ""}>${r.nome}</option>`).join("");
 
   $("#painel-ficha").innerHTML = `
     <section class="bloco">
       <h2>Personagem</h2>
       <div class="grade id">
         <label class="campo">Nome<input type="text" data-caminho="nome" value="${esc(f.nome)}"></label>
-        <label class="campo">Raça<input type="text" data-caminho="raca" value="${esc(f.raca)}"></label>
+        <label class="campo">Raça<select data-caminho="racaId"><option value="">Escolher</option>${racas}</select></label>
         <label class="campo">Classe<select data-caminho="classeId"><option value="">Escolher</option>${classes}</select></label>
         <label class="campo nivel">Nível<input type="number" min="1" max="20" inputmode="numeric" data-caminho="nivel" value="${esc(f.nivel)}"></label>
       </div>
+    </section>
+
+    <section class="bloco">
+      <h2>Raça</h2>
+      <div id="area-raca"></div>
     </section>
 
     <section class="bloco">
@@ -565,7 +707,12 @@ function montarFicha() {
         </div>
       </div>
       <p class="resumo"><button type="button" id="calc-pvpm">Calcular PV e PM máximos</button><br>
-        Usa a classe, o nível e a Constituição. Não inclui bônus de raça, origem ou poderes, nem o atributo-chave de conjuradores.</p>
+        Usa a classe, o nível e a Constituição, e inclui poderes que aumentam PM. Não inclui bônus de raça, origem ou o atributo-chave de conjuradores.</p>
+      <div class="carga">
+        <b>Carga</b>
+        <div class="barra" id="barra-carga"><i></i></div>
+        <p class="resumo" id="carga-resumo"></p>
+      </div>
     </section>
 
     <section class="bloco">
@@ -577,6 +724,19 @@ function montarFicha() {
     <section class="bloco">
       <h2>Classe e poderes</h2>
       <div id="area-poderes"></div>
+    </section>
+
+    <section class="bloco">
+      <h2>Magias</h2>
+      <div id="area-magias"></div>
+    </section>
+
+    <section class="bloco">
+      <h2>Inventário</h2>
+      <div id="area-inventario"></div>
+      <button type="button" id="novo-item">Adicionar item avulso</button>
+      <p class="resumo">Limite: 10 espaços + 2 por ponto de Força (−1 por Força negativa).
+        <b>Inventário Organizado</b> soma sua Inteligência ao limite e faz itens de meio espaço ocuparem 1/4.</p>
     </section>
 
     <section class="bloco">
@@ -609,12 +769,15 @@ function montarFicha() {
       </details>
     </section>`;
   renderPoderes();
+  renderRaca();
+  renderMagias();
+  renderInventario();
   renderAtaques();
 }
 
 function atualizarDerivados() {
   if (!$("#defesa")) return;
-  $("#defesa").textContent = defesa(ficha);
+  $("#defesa").textContent = defesa(ficha) + bonusDefesaPoderes(ficha);
   $("#resumo-nivel").textContent =
     `Meio nível: ${meioNivel(ficha.nivel)}. Bônus de treino: ${sinalNum(bonusTreino(ficha.nivel))}.`;
 
@@ -632,6 +795,13 @@ function atualizarDerivados() {
     const pct = max > 0 ? Math.max(0, Math.min(100, (atual / max) * 100)) : 0;
     $(`#barra-${k} i`).style.width = `${pct}%`;
   }
+  const carga = situacaoCarga(ficha);
+  const pctCarga = carga.limite > 0 ? Math.max(0, Math.min(100, (carga.ocupados / carga.limite) * 100)) : 0;
+  $("#barra-carga i").style.width = `${pctCarga}%`;
+  $("#carga-resumo").textContent =
+    `${fmtNum(carga.ocupados)} de ${fmtNum(carga.limite)} espaços (máximo ${fmtNum(carga.maximo)})${carga.aviso ? ` — ${carga.aviso}` : ""}`;
+  $("#barra-carga i").classList.toggle("sobrecarregado", carga.sobrecarregado);
+  atualizarTotaisInventario();
   ficha.ataques.forEach((a, i) => {
     const alvo = $(`[data-total-ataque="${i}"]`);
     if (alvo) alvo.textContent = `Teste de ataque: 1d20 ${sinalNum(bonusAtaque(a))} (${periciaDe(a.pericia).nome} + bônus extra)`;
@@ -666,7 +836,15 @@ function ligarEventosFicha() {
       const c = classeAtual();
       ficha.classe = c ? c.nome : "";
     }
-    if (caminho === "classeId" || caminho === "nivel") renderPoderes();
+    if (caminho === "racaId") {
+      const r = RACA_POR_ID.get(ficha.racaId);
+      if (r && !ficha.raca) ficha.raca = r.nome;
+      renderRaca();
+    }
+    if (caminho === "classeId" || caminho === "nivel") {
+      renderPoderes();
+      renderMagias();
+    }
     if (caminho.startsWith("ataques.") && caminho.endsWith(".pericia")) atualizarDerivados();
     atualizarDerivados();
     salvarFicha();
@@ -689,15 +867,51 @@ function ligarEventosFicha() {
       const c = classeAtual();
       if (!c) { avisar("Escolha uma classe para calcular PV e PM."); ativarAba("chat"); return; }
       const { pv, pm } = pvPmMaximos(ficha, c);
+      const pmMax = pmMaximoPoderes(ficha, pm);
       ficha.pv = { atual: pv, max: pv };
-      ficha.pm = { atual: pm, max: pm };
+      ficha.pm = { atual: pmMax, max: pmMax };
       sincronizarCampos();
       salvarFicha();
+    } else if (botao.id === "aplicar-raca") {
+      const r = RACA_POR_ID.get(ficha.racaId);
+      if (!r) return;
+      let fixos = 0;
+      for (const [attrId, valor] of Object.entries(r.atributos || {})) {
+        const v = Number(valor) || 0;
+        if (v) {
+          ficha.atributos[attrId] = (Number(ficha.atributos[attrId]) || 0) + v;
+          fixos++;
+        }
+      }
+      if (!ficha.raca) ficha.raca = r.nome;
+      sincronizarCampos();
+      salvarFicha();
+      avisar(fixos
+        ? `Ajustes fixos de ${r.nome} aplicados. Ajustes com escolha livre devem ser feitos à mão.`
+        : `${r.nome} não tem ajustes fixos: aplique ${r.ajusteTexto || "os ajustes da raça"} manualmente nos atributos.`);
     } else if (botao.dataset.usar) {
       usarPoder(botao.dataset.usar);
     } else if (botao.dataset.remover) {
       ficha.poderes.splice(Number(botao.dataset.remover), 1);
       renderPoderes();
+      salvarFicha();
+    } else if (botao.dataset.lancar) {
+      lancarMagia(botao.dataset.lancar);
+    } else if (botao.dataset.removerMagia) {
+      ficha.magias = ficha.magias.filter((id) => id !== botao.dataset.removerMagia);
+      renderMagias();
+      salvarFicha();
+    } else if (botao.id === "novo-item") {
+      ficha.inventario.push({ id: "item-custom", nome: "Novo item", espaco: 1, quantidade: 1, descricao: "" });
+      renderInventario();
+      atualizarDerivados();
+      salvarFicha();
+    } else if (botao.dataset.usarItem) {
+      usarItem(Number(botao.dataset.usarItem));
+    } else if (botao.dataset.removerItem) {
+      ficha.inventario.splice(Number(botao.dataset.removerItem), 1);
+      renderInventario();
+      atualizarDerivados();
       salvarFicha();
     } else if (botao.dataset.encerrar) {
       delete ficha.efeitos[botao.dataset.encerrar];
@@ -729,6 +943,9 @@ function montarFiltro() {
   const grupos = [`<option value="">Tudo</option>`];
   grupos.push(`<optgroup label="Classes">${CLASSES.map((c) => `<option value="classe:${c.id}">${c.nome}</option>`).join("")}</optgroup>`);
   grupos.push(`<optgroup label="Poderes gerais">${Object.entries(ROTULO_CATEGORIA).map(([k, v]) => `<option value="geral:${k}">${v}</option>`).join("")}</optgroup>`);
+  grupos.push(`<optgroup label="Magias">${Object.entries(ROTULO_MAGIA).map(([k, v]) => `<option value="magia:${k}">${v}</option>`).join("")}</optgroup>`);
+  const catsItem = [...new Set(ITENS.map((i) => i.categoria))];
+  grupos.push(`<optgroup label="Itens">${catsItem.map((k) => `<option value="item:${k}">${ROTULO_ITEM[k] || k}</option>`).join("")}</optgroup>`);
   $("#filtro").innerHTML = grupos.join("");
 }
 
@@ -745,7 +962,7 @@ function renderCompendio() {
       <p>${esc(i.texto)}</p>
       <div class="item-botoes">
         <button type="button" data-chat="${esc(i.id)}">Enviar ao chat</button>
-        ${i.tipo === "poder" ? `<button type="button" data-add="${esc(i.id)}">Adicionar à ficha</button>` : ""}
+        ${i.tipo !== "habilidade" ? `<button type="button" data-add="${esc(i.id)}">Adicionar à ficha</button>` : ""}
       </div></details></li>`).join("") +
     (achados.length > LIMITE_LISTA ? `<li class="mais">Mostrando ${LIMITE_LISTA} de ${achados.length}. Refine a busca.</li>` : "") +
     (!achados.length ? `<li class="mais">Nada encontrado.</li>` : "");
@@ -767,15 +984,36 @@ function ligarEventosCompendio() {
       ativarAba("chat");
     } else if (botao.dataset.add) {
       const i = POR_ID.get(botao.dataset.add);
-      const repetivel = /outras vezes|várias vezes/i.test(i.texto);
-      if (ficha.poderes.includes(i.id) && !repetivel) {
-        botao.textContent = "Já está na ficha";
-        return;
+      if (i.tipo === "magia") {
+        if (ficha.magias.includes(i.id)) {
+          botao.textContent = "Já está na ficha";
+          return;
+        }
+        ficha.magias.push(i.id);
+        renderMagias();
+        salvarFicha();
+        botao.textContent = "Adicionada";
+      } else if (i.tipo === "item") {
+        if (ficha.inventario.some((it) => it.id === i.id)) {
+          botao.textContent = "Já está no inventário";
+          return;
+        }
+        ficha.inventario.push({ id: i.id, nome: i.nome, espaco: i.espaco, quantidade: 1, descricao: i.texto });
+        renderInventario();
+        atualizarDerivados();
+        salvarFicha();
+        botao.textContent = "Adicionado";
+      } else {
+        const repetivel = /outras vezes|várias vezes/i.test(i.texto);
+        if (ficha.poderes.includes(i.id) && !repetivel) {
+          botao.textContent = "Já está na ficha";
+          return;
+        }
+        ficha.poderes.push(i.id);
+        renderPoderes();
+        salvarFicha();
+        botao.textContent = "Adicionado";
       }
-      ficha.poderes.push(i.id);
-      renderPoderes();
-      salvarFicha();
-      botao.textContent = "Adicionado";
     }
   });
   renderCompendio();

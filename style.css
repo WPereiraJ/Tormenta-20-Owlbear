@@ -146,6 +146,10 @@ label.campo input { color: var(--texto); font-size: 1rem; }
 .barra i { display: block; height: 100%; width: 0; }
 #barra-pv i { background: var(--pv); }
 #barra-pm i { background: var(--pm); }
+#barra-carga i { background: var(--latao); }
+#barra-carga i.sobrecarregado { background: var(--pv); }
+.carga { margin-top: 0.6rem; padding-top: 0.4rem; border-top: 1px solid var(--linha); }
+.carga b { font-family: var(--serifa); }
 .defesa-valor { font-family: var(--serifa); font-size: 2rem; line-height: 1.1; text-align: center; }
 .defesa-ajuste { font-size: 0.8rem; color: var(--suave); }
 
@@ -219,6 +223,19 @@ details summary { cursor: pointer; font-family: var(--serifa); font-weight: 700;
 select.campo-sel, .grade select { background: var(--tinta); border: 1px solid var(--linha); border-radius: 6px; padding: 0.35rem 0.5rem; color: var(--texto); font: inherit; width: 100%; }
 .pendente { margin: 0; font-size: 0.85rem; color: var(--latao); }
 .a-bonus-total { font-size: 0.85rem; color: var(--suave); }
+
+/* Magias e inventário na ficha */
+.circulo { margin-bottom: 0.4rem; }
+.circulo > summary { color: var(--latao); }
+.circulo > summary small { color: var(--suave); font-family: var(--fonte); font-weight: 400; font-size: 0.8rem; margin-left: 0.3rem; }
+.inventario { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.item-inventario { background: var(--papel); border-radius: 6px; padding: 0.35rem 0.5rem; display: grid; grid-template-columns: 1fr 3.6rem 4.2rem; gap: 0.3rem 0.5rem; align-items: center; }
+.item-inventario .i-nome { font-weight: 700; min-width: 0; }
+.item-inventario label { display: flex; flex-direction: column; font-size: 0.75rem; color: var(--suave); gap: 0.1rem; }
+.item-inventario input { padding: 0.2rem; font-size: 0.9rem; color: var(--texto); }
+.item-inventario .i-espaco { grid-column: 1 / -1; font-size: 0.8rem; color: var(--suave); }
+.item-inventario .i-botoes { grid-column: 1 / -1; display: flex; gap: 0.3rem; }
+.item-inventario .i-botoes .perigo { margin-left: auto; }
 
 /* Janela de poderes */
 dialog { background: var(--papel); color: var(--texto); border: 1px solid var(--latao); border-radius: 10px; padding: 1rem; width: min(92vw, 380px); max-height: 88vh; overflow-y: auto; }

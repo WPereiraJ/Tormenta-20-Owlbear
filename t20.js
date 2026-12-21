@@ -71,6 +71,7 @@ export function fichaPadrao() {
   return {
     nome: "",
     raca: "",
+    racaId: "",
     classe: "",
     classeId: "",
     nivel: 1,
@@ -82,6 +83,8 @@ export function fichaPadrao() {
     ataques: [],
     poderes: [],
     efeitos: {},
+    magias: [],
+    inventario: [],
     notas: "",
   };
 }
@@ -97,6 +100,8 @@ export function mesclarFicha(salva) {
   f.pericias = salva.pericias && typeof salva.pericias === "object" ? salva.pericias : {};
   f.poderes = Array.isArray(salva.poderes) ? salva.poderes.filter((p) => typeof p === "string") : [];
   f.efeitos = salva.efeitos && typeof salva.efeitos === "object" ? salva.efeitos : {};
+  f.magias = Array.isArray(salva.magias) ? salva.magias.filter((m) => m && typeof m.id === "string") : [];
+  f.inventario = Array.isArray(salva.inventario) ? salva.inventario.filter((i) => i && typeof i.id === "string") : [];
   f.ataques = Array.isArray(salva.ataques)
     ? salva.ataques.map((a) => ({ ...ataquePadrao(), ...a }))
     : [];

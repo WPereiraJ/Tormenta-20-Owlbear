@@ -11,6 +11,17 @@ const faixa = (min, max) => ({ min, max: Math.max(min, max) });
 const sinal = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 const MARCA_DA_PRESA = ["1d4", "1d8", "1d12", "2d8", "2d10"];
 
+// Poderes da Tormenta (para bônus que escalam com a quantidade deles).
+const PODERES_TORMENTA = [
+  "geral-anatomia-insana", "geral-antenas", "geral-armamento-aberrante", "geral-articulacoes-flexiveis",
+  "geral-asas-insetoides", "geral-carapaca", "geral-corpo-aberrante", "geral-cuspir-enxame",
+  "geral-dentes-afiados", "geral-desprezar-a-realidade", "geral-empunhadura-rubra", "geral-fome-de-mana",
+  "geral-larva-explosiva", "geral-legiao-aberrante", "geral-maos-membranosas", "geral-membros-estendidos",
+  "geral-membros-extras", "geral-mente-aberrante", "geral-olhos-vermelhos", "geral-pele-corrompida",
+  "geral-sangue-acido", "geral-visco-rubro",
+];
+const poderesTormenta = (f) => PODERES_TORMENTA.filter((id) => tem(f, id)).length;
+
 export const MECANICAS = [
   {
     id: "ataque-especial", nome: "Ataque Especial", origem: "Guerreiro", fase: "ataque",
@@ -113,6 +124,190 @@ export const MECANICAS = [
     custo: () => faixa(0, 0),
     aplicar: () => ({ danoDados: ["2d8"], desc: "+2d8 de dano" }),
   },
+
+  /* ---------- Poderes automatizados adicionais ---------- */
+
+  {
+    id: "esgrimista", nome: "Esgrimista", origem: "Guerreiro / Bucaneiro", fase: "dano", pericias: ["luta"],
+    condicao: "Usando arma corpo a corpo leve ou ágil",
+    disponivel: (f) => tem(f, "guerreiro-esgrimista") || tem(f, "bucaneiro-esgrimista"),
+    custo: () => faixa(0, 0),
+    aplicar: (f) => {
+      const b = Math.min(attr(f, "int"), nivelDe(f));
+      return { dano: b, desc: `${sinal(b)} no dano (Inteligência, limitado ao nível)` };
+    },
+  },
+  {
+    id: "arqueiro", nome: "Arqueiro", origem: "Caçador / Guerreiro", fase: "dano", pericias: ["pontaria"],
+    condicao: "Usando arma de ataque à distância",
+    disponivel: (f) => tem(f, "cacador-arqueiro") || tem(f, "guerreiro-arqueiro"),
+    custo: () => faixa(0, 0),
+    aplicar: (f) => {
+      const b = Math.min(attr(f, "sab"), nivelDe(f));
+      return { dano: b, desc: `${sinal(b)} no dano (Sabedoria, limitado ao nível)` };
+    },
+  },
+  {
+    id: "estilo-de-disparo", nome: "Estilo de Disparo", origem: "Poder geral", fase: "dano", pericias: ["pontaria"],
+    condicao: "Usando arma de disparo",
+    disponivel: (f) => tem(f, "geral-estilo-de-disparo"),
+    custo: () => faixa(0, 0),
+    aplicar: (f) => ({ dano: attr(f, "des"), desc: `${sinal(attr(f, "des"))} no dano (Destreza)` }),
+  },
+  {
+    id: "estilo-de-duas-maos", nome: "Estilo de Duas Mãos", origem: "Poder geral", fase: "dano", pericias: ["luta"],
+    condicao: "Usando arma corpo a corpo com as duas mãos (não vale para armas leves)",
+    disponivel: (f) => tem(f, "geral-estilo-de-duas-maos"),
+    custo: () => faixa(0, 0),
+    aplicar: () => ({ dano: 5, desc: "+5 no dano" }),
+  },
+  {
+    id: "estilo-de-uma-arma", nome: "Estilo de Uma Arma", origem: "Poder geral", fase: "ataque", pericias: ["luta"],
+    condicao: "Uma arma corpo a corpo em uma mão e nada na outra",
+    disponivel: (f) => tem(f, "geral-estilo-de-uma-arma"),
+    custo: () => faixa(0, 0),
+    aplicar: () => ({ atq: 2, desc: "+2 no ataque e +2 na Defesa" }),
+  },
+  {
+    id: "ataque-preciso", nome: "Ataque Preciso", origem: "Poder geral", fase: "ataque", pericias: ["luta"],
+    condicao: "Uma arma corpo a corpo em uma mão e nada na outra",
+    disponivel: (f) => tem(f, "geral-ataque-preciso"),
+    custo: () => faixa(0, 0),
+    aplicar: () => ({ margem: 2, mult: 1, desc: "+2 na margem de ameaça e +1 no multiplicador de crítico" }),
+  },
+  {
+    id: "critico-brutal", nome: "Crítico Brutal", origem: "Bárbaro", fase: "ataque", pericias: ["luta", "pontaria"],
+    disponivel: (f) => doClasse(f, "barbaro") && tem(f, "barbaro-critico-brutal"),
+    custo: () => faixa(0, 0),
+    aplicar: () => ({ mult: 1, desc: "+1 no multiplicador de crítico" }),
+  },
+  {
+    id: "valentao", nome: "Valentão", origem: "Guerreiro / Lutador", fase: "ataque", pericias: ["luta", "pontaria"],
+    condicao: "Oponente caído, desprevenido, flanqueado ou indefeso",
+    disponivel: (f) => tem(f, "guerreiro-valentao") || tem(f, "lutador-valentao"),
+    custo: () => faixa(0, 0),
+    aplicar: () => ({ atq: 2, dano: 2, desc: "+2 no ataque e +2 no dano" }),
+  },
+  {
+    id: "escaramuca", nome: "Escaramuça", origem: "Caçador", fase: "dano", pericias: ["luta", "pontaria"],
+    condicao: "Moveu 6m ou mais desde o último turno",
+    disponivel: (f) => doClasse(f, "cacador") && tem(f, "cacador-escaramuca"),
+    custo: () => faixa(0, 0),
+    aplicar: (f) => {
+      const dados = tem(f, "cacador-escaramuca-superior") ? "1d12" : "1d8";
+      return { danoDados: [dados], desc: `+${dados} de dano` };
+    },
+  },
+  {
+    id: "investida-imprudente", nome: "Investida Imprudente", origem: "Bárbaro", fase: "ataque", pericias: ["luta"],
+    condicao: "Está fazendo uma investida (Defesa –5 nesta rodada)",
+    disponivel: (f) => doClasse(f, "barbaro") && tem(f, "barbaro-investida-imprudente"),
+    custo: () => faixa(0, 0),
+    aplicar: () => ({ danoDados: ["1d12"], desc: "+1d12 de dano" }),
+  },
+  {
+    id: "pistoleiro", nome: "Pistoleiro", origem: "Bucaneiro", fase: "dano", pericias: ["pontaria"],
+    condicao: "Usando arma de fogo",
+    disponivel: (f) => doClasse(f, "bucaneiro") && tem(f, "bucaneiro-pistoleiro"),
+    custo: () => faixa(0, 0),
+    aplicar: () => ({ dano: 2, desc: "+2 no dano" }),
+  },
+  {
+    id: "montaria-corajosa", nome: "Montaria Corajosa", origem: "Cavaleiro", fase: "dano", pericias: ["luta"],
+    condicao: "Está montado",
+    disponivel: (f) => doClasse(f, "cavaleiro") && tem(f, "cavaleiro-montaria-corajosa"),
+    custo: () => faixa(0, 0),
+    aplicar: () => ({ danoDados: ["1d6"], desc: "+1d6 de dano corpo a corpo" }),
+  },
+  {
+    id: "torre-armada", nome: "Torre Armada", origem: "Cavaleiro", fase: "dano", pericias: ["luta", "pontaria"],
+    condicao: "Um inimigo errou um ataque contra você nesta rodada",
+    disponivel: (f) => doClasse(f, "cavaleiro") && tem(f, "cavaleiro-torre-armada"),
+    custo: () => faixa(1, 1),
+    aplicar: () => ({ dano: 5, desc: "+5 no dano contra esse inimigo" }),
+  },
+  {
+    id: "ariete-implacavel", nome: "Postura: Aríete Implacável", origem: "Cavaleiro", fase: "ataque", pericias: ["luta"],
+    condicao: "Está fazendo uma investida",
+    disponivel: (f) => doClasse(f, "cavaleiro") && tem(f, "cavaleiro-postura-de-combate-ariete-implacavel"),
+    custo: (f) => faixa(2, 2 + Math.floor(nivelDe(f) / 2)),
+    aplicar: (f, { pm }) => {
+      const b = 2 + Math.floor((pm - 2) / 2);
+      return { atq: b, desc: `${sinal(b)} no ataque em investida` };
+    },
+  },
+  {
+    id: "aspecto-do-verao", nome: "Aspecto do Verão", origem: "Druida", fase: "ataque", pericias: ["luta", "pontaria"],
+    sustentado: true,
+    disponivel: (f) => doClasse(f, "druida") && tem(f, "druida-aspecto-do-verao"),
+    custo: () => faixa(1, 1),
+    aplicar: () => ({ danoDados: ["1d6"], desc: "+1d6 de dano por fogo na arma" }),
+  },
+  {
+    id: "furia-divina", nome: "Fúria Divina", origem: "Poder concedido", fase: "ataque", pericias: ["luta"], sustentado: true,
+    disponivel: (f) => tem(f, "geral-furia-divina"),
+    custo: () => faixa(2, 2),
+    aplicar: () => ({ atq: 2, dano: 2, desc: "+2 em ataque e dano corpo a corpo" }),
+  },
+  {
+    id: "sangue-de-ferro", nome: "Sangue de Ferro", origem: "Poder concedido", fase: "ataque", pericias: ["luta", "pontaria"], sustentado: true,
+    disponivel: (f) => tem(f, "geral-sangue-de-ferro"),
+    custo: () => faixa(3, 3),
+    aplicar: () => ({ dano: 2, desc: "+2 no dano e RD 5 (a RD não é calculada)" }),
+  },
+  {
+    id: "espada-solar", nome: "Espada Solar", origem: "Poder concedido", fase: "ataque", pericias: ["luta"], sustentado: true,
+    condicao: "Usando arma corpo a corpo de corte",
+    disponivel: (f) => tem(f, "geral-espada-solar"),
+    custo: () => faixa(1, 1),
+    aplicar: () => ({ danoDados: ["1d6"], desc: "+1d6 de dano por fogo" }),
+  },
+  {
+    id: "urro-divino", nome: "Urro Divino", origem: "Poder concedido", fase: "dano", pericias: ["luta", "pontaria"],
+    disponivel: (f) => tem(f, "geral-urro-divino"),
+    custo: () => faixa(1, 1),
+    aplicar: (f) => {
+      const b = Math.max(1, attr(f, "con"));
+      return { dano: b, desc: `${sinal(b)} no dano (Constituição, mínimo +1)` };
+    },
+  },
+  {
+    id: "conjurar-arma", nome: "Conjurar Arma", origem: "Poder concedido", fase: "ataque", pericias: ["luta", "pontaria"], sustentado: true,
+    disponivel: (f) => tem(f, "geral-conjurar-arma"),
+    custo: () => faixa(1, 1),
+    aplicar: () => ({ atq: 1, dano: 1, desc: "+1 no ataque e +1 no dano" }),
+  },
+  {
+    id: "visco-rubro", nome: "Visco Rubro", origem: "Poder da Tormenta", fase: "ataque", pericias: ["luta"], sustentado: true,
+    disponivel: (f) => tem(f, "geral-visco-rubro"),
+    custo: () => faixa(1, 1),
+    aplicar: (f) => {
+      const b = 1 + Math.floor(Math.max(0, poderesTormenta(f) - 1) / 2);
+      return { dano: b, desc: `${sinal(b)} no dano corpo a corpo` };
+    },
+  },
+  {
+    id: "empunhadura-rubra", nome: "Empunhadura Rubra", origem: "Poder da Tormenta", fase: "ataque", pericias: ["luta"], sustentado: true,
+    disponivel: (f) => tem(f, "geral-empunhadura-rubra"),
+    custo: () => faixa(1, 1),
+    aplicar: (f) => {
+      const b = 1 + Math.floor(Math.max(0, poderesTormenta(f) - 1) / 2);
+      return { atq: b, desc: `${sinal(b)} em Luta` };
+    },
+  },
+  {
+    id: "armas-da-ambicao", nome: "Armas da Ambição", origem: "Poder da Tormenta", fase: "ataque", pericias: ["luta", "pontaria"],
+    disponivel: (f) => tem(f, "geral-armas-da-ambicao"),
+    custo: () => faixa(0, 0),
+    aplicar: () => ({ atq: 1, margem: 1, desc: "+1 no ataque e +1 na margem de ameaça" }),
+  },
+  {
+    id: "mira-apurada", nome: "Mira Apurada", origem: "Poder geral", fase: "ataque", pericias: ["pontaria"],
+    condicao: "Usou a ação mirar",
+    disponivel: (f) => tem(f, "geral-mira-apurada"),
+    custo: () => faixa(0, 0),
+    aplicar: () => ({ atq: 2, margem: 2, desc: "+2 no ataque e +2 na margem de ameaça" }),
+  },
 ];
 
 const porId = (id) => MECANICAS.find((m) => m.id === id);
@@ -133,18 +328,19 @@ export function ativos(ficha, pericia) {
 
 /** Soma os efeitos escolhidos. escolhas = { [idMecanica]: { pm, modo } } */
 export function resolver(ficha, fase, escolhas) {
-  const r = { pm: 0, atq: 0, margem: 0, dano: 0, danoDados: [], extraDadoArma: 0, resumo: [], ativar: [] };
+  const r = { pm: 0, atq: 0, margem: 0, mult: 0, dano: 0, danoDados: [], extraDadoArma: 0, resumo: [], ativar: [] };
   for (const [id, esc] of Object.entries(escolhas)) {
     const m = porId(id);
     if (!m) continue;
     const pm = esc.pm ?? m.custo(ficha).min;
-    const e = { atq: 0, dano: 0, margem: 0, danoDados: [], extraDadoArma: 0, ...m.aplicar(ficha, { pm, modo: esc.modo }) };
+    const e = { atq: 0, dano: 0, margem: 0, mult: 0, danoDados: [], extraDadoArma: 0, ...m.aplicar(ficha, { pm, modo: esc.modo }) };
     r.pm += pm;
     r.atq += e.atq;
     r.margem += e.margem;
+    r.mult += e.mult;
     r.resumo.push(`${m.nome}${pm ? ` (${pm} PM)` : ""}: ${e.desc}`);
     if (m.sustentado) {
-      r.ativar.push({ id, nome: m.nome, pm, atq: e.atq, dano: e.dano, danoDados: e.danoDados, desc: e.desc, pericias: m.pericias });
+      r.ativar.push({ id, nome: m.nome, pm, atq: e.atq, dano: e.dano, mult: e.mult, danoDados: e.danoDados, desc: e.desc, pericias: m.pericias });
       // dano de efeito sustentado só entra agora se ele foi ativado na fase de dano
       if (fase === "dano") { r.dano += e.dano; r.danoDados.push(...e.danoDados); }
     } else {
@@ -165,4 +361,82 @@ export function expressaoDano(base, { dano = 0, danoDados = [], extraDadoArma = 
   for (const d of danoDados) partes.push(`+${d}`);
   if (dano) partes.push(dano > 0 ? `+${dano}` : String(dano));
   return partes.join("");
+}
+
+/* ---------- Regras derivadas de poderes (fora de ataque/dano) ---------- */
+
+/** Custo em PM para lançar uma magia de cada círculo (Tabela 4-1 do livro). */
+export const CUSTO_MAGIA = [1, 3, 6, 10, 15];
+
+/** Limite de carga em espaços: 10 + 2 por Força (–1 por Força negativa). */
+export function limiteEspacos(ficha) {
+  const forca = attr(ficha, "for");
+  let limite = 10 + (forca >= 0 ? 2 * forca : forca);
+  if (tem(ficha, "geral-inventario-organizado")) limite += attr(ficha, "int");
+  if (tem(ficha, "origem-mochileiro")) limite += 5;
+  return Math.max(0, limite);
+}
+
+/** Inventário Organizado faz itens muito leves (meio espaço) ocuparem 1/4. */
+export function espacoItem(ficha, espaco) {
+  const valor = Number(espaco);
+  const spaces = Number.isFinite(valor) && valor > 0 ? valor : 1;
+  return tem(ficha, "geral-inventario-organizado") && spaces === 0.5 ? 0.25 : spaces;
+}
+
+/** Soma dos espaços ocupados, considerando a quantidade de cada item. */
+export function espacosOcupados(ficha) {
+  return (Array.isArray(ficha.inventario) ? ficha.inventario : []).reduce(
+    (total, item) => total + espacoItem(ficha, item.espaco) * (Number(item.quantidade) || 1), 0
+  );
+}
+
+/** Situação da carga: normal, sobrecarregado ou acima do dobro do limite. */
+export function situacaoCarga(ficha) {
+  const limite = limiteEspacos(ficha);
+  const ocupados = espacosOcupados(ficha);
+  const sobrecarregado = ocupados > limite;
+  return {
+    limite,
+    ocupados,
+    maximo: limite * 2,
+    sobrecarregado,
+    excedeMaximo: ocupados > limite * 2,
+    aviso: ocupados > limite * 2
+      ? "Carga impossível: você não pode carregar mais que o dobro do seu limite."
+      : sobrecarregado
+        ? "Sobrecarregado: –5 na Defesa e –3m de deslocamento."
+        : "",
+  };
+}
+
+/** Bônus de Defesa automático de poderes que sempre se aplicam. */
+export function bonusDefesaPoderes(ficha) {
+  let b = 0;
+  if (tem(ficha, "geral-esquiva")) b += 2;
+  if (tem(ficha, "geral-escamas-draconicas")) b += 2;
+  if (tem(ficha, "geral-estilo-de-uma-arma")) b += 2;
+  if (tem(ficha, "cavaleiro-escudeiro")) b += 1;
+  if (tem(ficha, "geral-carapaca")) b += 1 + Math.floor(Math.max(0, poderesTormenta(ficha) - 1) / 2);
+  return b;
+}
+
+/** PM máximos extras de poderes que aumentam a reserva. */
+export function pmMaximoPoderes(ficha, base) {
+  const n = nivelDe(ficha);
+  let extra = 0;
+  if (ficha.classeId === "arcanista" && tem(ficha, "arcanista-poder-magico")) extra += n;
+  if (tem(ficha, "geral-vontade-de-ferro")) extra += Math.floor(n / 2);
+  if (tem(ficha, "geral-bencao-do-mana")) extra += Math.ceil(n / 2);
+  return (Number(base) || 0) + extra;
+}
+
+/** Atributo-chave para CD de magias, conforme a classe. */
+export const ATRIBUTO_MAGIA = {
+  arcanista: "int", bardo: "car", clerigo: "sab", druida: "sab",
+};
+export function cdMagia(ficha) {
+  const attrId = ATRIBUTO_MAGIA[ficha.classeId];
+  if (!attrId) return null;
+  return 10 + Math.floor(nivelDe(ficha) / 2) + attr(ficha, attrId);
 }
