@@ -10,8 +10,8 @@ import { RACAS } from "./dados/racas.js";
 import { ITENS } from "./dados/itens.js";
 import { MAGIAS } from "./dados/magias.js";
 import {
-  disponiveis, ativos, resolver, expressaoDano, CUSTO_MAGIA, cdMagia,
-  limiteEspacos, espacoItem, situacaoCarga, bonusDefesaPoderes, pmMaximoPoderes,
+  disponiveis, ativos, resolver, expressaoDano, CUSTO_MAGIA, cdMagia, ATRIBUTO_MAGIA,
+  limiteEspacos, espacoItem, situacaoCarga, bonusCarga, bonusDefesaPoderes, pmMaximoPoderes,
 } from "./motor.js";
 
 const CANAL = "br.tormenta20.owlbear/chat";
@@ -60,7 +60,8 @@ for (const p of PODERES_GERAIS) {
 for (const m of MAGIAS) {
   CATALOGO.push({ id: `magia-${m.id}`, nome: m.nome, tipo: "magia", grupo: `magia:${m.tipo}`,
     origem: `${ROTULO_MAGIA[m.tipo] || "Magia"} ${m.circulo}º círculo${m.escola ? ` • ${m.escola}` : ""}`,
-    texto: m.texto || m.resumo || "", prereq: "", circulo: m.circulo, custo: CUSTO_MAGIA[m.circulo - 1] || 1 });
+    texto: m.texto || m.resumo || "", prereq: "", circulo: m.circulo,
+    custo: CUSTO_MAGIA[m.circulo - 1] || 1, aprimoramentos: m.aprimoramentos || [] });
 }
 for (const i of ITENS) {
   CATALOGO.push({ id: `item-${i.id}`, nome: i.nome, tipo: "item", grupo: `item:${i.categoria}`,
@@ -227,13 +228,22 @@ function rolarEPublicar(expr, rotulo, { margem = null, multiplicar = 1, ataque =
 /* ---------- Abas ---------- */
 
 function ativarAba(nome) {
-  for (const b of document.querySelectorAll("[role=tab]")) {
+  for (const b of document.querySelectorAll(".abas [role=tab]")) {
     b.setAttribute("aria-selected", String(b.id === `aba-${nome}`));
   }
   for (const painel of ["chat", "ficha", "compendio"]) $(`#painel-${painel}`).hidden = painel !== nome;
   if (nome === "chat") {
     $("#aba-chat").classList.remove("novo");
     rolarParaFim();
+  }
+}
+
+function ativarSubaba(nome) {
+  for (const b of document.querySelectorAll(".subabas [role=tab]")) {
+    b.setAttribute("aria-selected", String(b.id === `subaba-${nome}`));
+  }
+  for (const painel of ["personagem", "poderes", "equipamento"]) {
+    $(`#sub-${painel}`).hidden = painel !== nome;
   }
 }
 
@@ -459,27 +469,36 @@ function htmlAtaques() {
   if (!ficha.ataques.length) {
     return `<p class="vazio">Nenhum ataque ainda. Adicione sua arma ou ataque natural.</p>`;
   }
-  return `<ul class="ataques">${ficha.ataques.map((a, i) => `
-    <li class="ataque" data-i="${i}">
-      <input type="text" class="a-nome" data-caminho="ataques.${i}.nome" value="${esc(a.nome)}" placeholder="Nome do ataque" aria-label="Nome do ataque">
-      <div class="a-campos">
-        <label>Perícia<select data-caminho="ataques.${i}.pericia">
-          <option value="luta" ${a.pericia === "luta" ? "selected" : ""}>Luta</option>
-          <option value="pontaria" ${a.pericia === "pontaria" ? "selected" : ""}>Pontaria</option></select></label>
-        <label>Bônus extra<input type="number" inputmode="numeric" data-caminho="ataques.${i}.bonus" value="${esc(a.bonus)}"></label>
-        <label>Margem<input type="number" inputmode="numeric" data-caminho="ataques.${i}.margem" value="${esc(a.margem)}"></label>
-        <label>Mult.<input type="number" inputmode="numeric" data-caminho="ataques.${i}.mult" value="${esc(a.mult)}"></label>
-      </div>
-      <label class="campo">Dano (inclua o atributo, ex.: 1d8+3)<input type="text" data-caminho="ataques.${i}.dano" value="${esc(a.dano)}" placeholder="1d8+3"></label>
-      <span class="a-bonus-total" data-total-ataque="${i}"></span>
-      ${a.pendente ? `<p class="pendente">Bônus guardado para o próximo dano deste ataque.</p>` : ""}
-      <div class="a-botoes">
-        <button type="button" data-acao="atacar">Atacar</button>
-        <button type="button" data-acao="dano">Dano</button>
-        <button type="button" data-acao="critico">Dano crítico</button>
-        <button type="button" class="perigo" data-acao="remover">Remover</button>
-      </div>
-    </li>`).join("")}</ul>`;
+  return `<div class="tabela-ataques">
+    <div class="ataques-cab"><span>Nome do Ataque</span><span>Bônus no Teste de Ataque</span><span>Dano</span><span>Crítico</span><span>Tipo</span><span>Alcance</span></div>
+    <ul class="ataques">${ficha.ataques.map((a, i) => `
+      <li class="ataque" data-i="${i}">
+        <input type="text" class="a-nome" data-caminho="ataques.${i}.nome" value="${esc(a.nome)}" placeholder="Nome do ataque" aria-label="Nome do ataque">
+        <div class="a-teste">
+          <span class="a-bonus-total" data-total-ataque="${i}"></span>
+          <div class="a-campos">
+            <label>Perícia<select data-caminho="ataques.${i}.pericia">
+              <option value="luta" ${a.pericia === "luta" ? "selected" : ""}>Luta</option>
+              <option value="pontaria" ${a.pericia === "pontaria" ? "selected" : ""}>Pontaria</option></select></label>
+            <label>Extra<input type="number" inputmode="numeric" data-caminho="ataques.${i}.bonus" value="${esc(a.bonus)}"></label>
+          </div>
+        </div>
+        <input type="text" class="a-dano" data-caminho="ataques.${i}.dano" value="${esc(a.dano)}" placeholder="1d8+3" aria-label="Dano">
+        <div class="a-critico">
+          <input type="number" inputmode="numeric" data-caminho="ataques.${i}.margem" value="${esc(a.margem)}" aria-label="Margem de ameaça">
+          <span>×<input type="number" inputmode="numeric" data-caminho="ataques.${i}.mult" value="${esc(a.mult)}" aria-label="Multiplicador de crítico"></span>
+        </div>
+        <input type="text" class="a-tipo" data-caminho="ataques.${i}.tipo" value="${esc(a.tipo || "")}" placeholder="Cortante" aria-label="Tipo de dano">
+        <input type="text" class="a-alcance" data-caminho="ataques.${i}.alcance" value="${esc(a.alcance || "")}" placeholder="Corpo a corpo" aria-label="Alcance">
+        ${a.pendente ? `<p class="pendente">Bônus guardado para o próximo dano deste ataque.</p>` : ""}
+        <div class="a-botoes">
+          <button type="button" data-acao="atacar">Atacar</button>
+          <button type="button" data-acao="dano">Dano</button>
+          <button type="button" data-acao="critico">Dano crítico</button>
+          <button type="button" class="perigo" data-acao="remover">Remover</button>
+        </div>
+      </li>`).join("")}</ul>
+  </div>`;
 }
 
 function renderAtaques() {
@@ -522,18 +541,27 @@ function renderPoderes() {
     partes.push(`<p class="vazio">Escolha uma classe em Personagem para ver as habilidades.</p>`);
   }
 
-  partes.push(`<h3 class="sub">Poderes escolhidos</h3>`);
-  if (!ficha.poderes.length) {
-    partes.push(`<p class="vazio">Nenhum poder ainda. Abra a aba Compêndio e use Adicionar à ficha.</p>`);
+  const escolhidos = ficha.poderes.map((id, idx) => ({ id, idx, it: POR_ID.get(id) })).filter((x) => x.it);
+  if (!escolhidos.length) {
+    partes.push(`<h3 class="sub">Poderes escolhidos</h3>
+      <p class="vazio">Nenhum poder ainda. Abra a aba Compêndio e use Adicionar à ficha.</p>`);
   } else {
-    partes.push(`<ul class="lista-poderes">${ficha.poderes.map((id, idx) => {
-      const it = POR_ID.get(id);
-      if (!it) return "";
-      return `<li class="poder"><details><summary>${esc(it.nome)}</summary>
+    const linha = ({ id, idx, it }) => `<li class="poder"><details><summary>${esc(it.nome)}</summary>
         ${it.prereq ? `<p class="sub">Pré-requisito: ${esc(it.prereq)}</p>` : ""}<p>${esc(it.texto)}</p></details>
         <div class="poder-botoes"><button type="button" data-usar="${esc(id)}">Usar</button>
         <button type="button" class="perigo" data-remover="${idx}" aria-label="Remover ${esc(it.nome)}">×</button></div></li>`;
-    }).join("")}</ul>`);
+    const grupos = [
+      { titulo: "Poderes de Classe", teste: (i) => i.grupo.startsWith("classe:") },
+      { titulo: "Poderes Gerais", teste: (i) => ["geral:combate", "geral:destino", "geral:magia"].includes(i.grupo) },
+      { titulo: "Poderes Concedidos", teste: (i) => i.grupo === "geral:concedidos" },
+      { titulo: "Poderes da Tormenta", teste: (i) => i.grupo === "geral:tormenta" },
+    ];
+    for (const g of grupos) {
+      const itens = escolhidos.filter((x) => g.teste(x.it));
+      if (itens.length) partes.push(`<h3 class="sub">${g.titulo}</h3><ul class="lista-poderes">${itens.map(linha).join("")}</ul>`);
+    }
+    const outros = escolhidos.filter((x) => !grupos.some((g) => g.teste(x.it)));
+    if (outros.length) partes.push(`<h3 class="sub">Outros poderes</h3><ul class="lista-poderes">${outros.map(linha).join("")}</ul>`);
   }
   $("#area-poderes").innerHTML = partes.join("");
 }
@@ -557,39 +585,52 @@ function renderRaca() {
 }
 
 function renderMagias() {
+  const attrId = ATRIBUTO_MAGIA[ficha.classeId];
+  const mod = attrId ? (Number(ficha.atributos[attrId]) || 0) : 0;
   const cd = cdMagia(ficha);
+  const cabecalho = `<div class="magias-cab">
+    <span>Atributo-chave: <b>${attrId ? esc(sigla(attrId)) : "—"}</b></span>
+    <span>Mod: <b>${sinalNum(mod)}</b></span>
+    <span>Teste de Resistência (CD): <b>${cd !== null ? cd : "—"}</b></span>
+  </div>`;
   const grupos = [1, 2, 3, 4, 5].map((circulo) => ({
     circulo,
     itens: ficha.magias.map((id) => POR_ID.get(id)).filter((i) => i && i.tipo === "magia" && i.circulo === circulo),
   })).filter((g) => g.itens.length);
 
   if (!grupos.length) {
-    $("#area-magias").innerHTML = `<p class="vazio">Nenhuma magia ainda. Abra o Compêndio, filtre por magia e use “Adicionar à ficha”.</p>`;
+    $("#area-magias").innerHTML = cabecalho +
+      `<p class="vazio">Nenhuma magia ainda. Abra o Compêndio, filtre por magia e use “Adicionar à ficha”.</p>`;
     return;
   }
-  $("#area-magias").innerHTML = grupos.map((g) => `
+  $("#area-magias").innerHTML = cabecalho + grupos.map((g) => `
     <details class="circulo" open>
       <summary>${g.circulo}º círculo <small>${g.itens.length} magia(s) • ${g.itens[0].custo} PM cada</small></summary>
       <ul class="lista-poderes">${g.itens.map((i) => `
-        <li class="poder"><details><summary>${esc(i.nome)}</summary>
+        <li class="poder"><details><summary>${esc(i.nome)} <small>${i.custo} PM</small></summary>
           ${i.prereq ? `<p class="sub">Pré-requisito: ${esc(i.prereq)}</p>` : ""}
-          <p>${esc(i.texto)}</p></details>
+          <p>${esc(i.texto)}</p>
+          ${i.aprimoramentos && i.aprimoramentos.length
+            ? `<p class="sub">Aprimoramentos</p><ul class="aprimoramentos">${i.aprimoramentos.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+          </details>
           <div class="poder-botoes">
             <button type="button" data-lancar="${esc(i.id)}">Lançar</button>
             <button type="button" class="perigo" data-remover-magia="${esc(i.id)}" aria-label="Remover ${esc(i.nome)}">×</button>
           </div></li>`).join("")}</ul>
-    </details>`).join("") + `<p class="resumo">Custo padrão: 1º 1 PM, 2º 3 PM, 3º 6 PM, 4º 10 PM, 5º 15 PM${cd !== null ? `. CD das magias: ${cd}` : ""}.</p>`;
+    </details>`).join("") + `<p class="resumo">Custo padrão: 1º 1 PM, 2º 3 PM, 3º 6 PM, 4º 10 PM, 5º 15 PM.</p>`;
 }
 
 function lancarMagia(id) {
   const m = POR_ID.get(id);
   if (!m || m.tipo !== "magia") return;
   const cd = cdMagia(ficha);
+  const aprimoramentos = m.aprimoramentos || [];
+  const detalhes = m.texto + (aprimoramentos.length ? `\nAprimoramentos: ${aprimoramentos.join(" ")}` : "");
   abrirJanela({
     titulo: `Lançar: ${m.nome}`,
     subtitulo: `${m.origem}${cd !== null ? ` • CD ${cd}` : ""}. PM atuais: ${ficha.pm.atual}`,
     corpo: `<label class="campo">PM gastos<input type="number" id="magia-pm" min="0" max="${ficha.pm.atual}" value="${m.custo}"></label>
-            <p class="sub">${esc(m.texto.slice(0, 300))}${m.texto.length > 300 ? "…" : ""}</p>`,
+            <p class="sub">${esc(detalhes.slice(0, 420))}${detalhes.length > 420 ? "…" : ""}</p>`,
     rotulo: "Lançar magia",
     aoConfirmar: (raiz) => {
       const pm = Math.max(0, Number($("#magia-pm", raiz).value) || 0);
@@ -599,7 +640,7 @@ function lancarMagia(id) {
       publicar({
         ...base(), tipo: "poder", rotulo: `${m.nome} (${m.circulo}º círculo)`,
         detalhe: `${pm} PM gastos${cd !== null ? ` • CD ${cd}` : ""}`,
-        texto: m.texto.slice(0, 600),
+        texto: detalhes.slice(0, 600),
       });
       ativarAba("chat");
       return null;
@@ -608,25 +649,36 @@ function lancarMagia(id) {
 }
 
 function renderInventario() {
-  if (!ficha.inventario.length) {
-    $("#area-inventario").innerHTML = `<p class="vazio">Inventário vazio. Use o Compêndio para adicionar itens ou “Adicionar item avulso”.</p>`;
-    return;
-  }
-  $("#area-inventario").innerHTML = `<ul class="inventario">${ficha.inventario.map((it, idx) => {
-    const cat = POR_ID.get(it.id);
-    const nome = it.nome || (cat && cat.nome) || it.id;
-    const espaco = espacoItem(ficha, it.espaco);
-    const total = espaco * (Number(it.quantidade) || 1);
-    return `<li class="item-inventario" data-i="${idx}">
-      <input type="text" class="i-nome" data-caminho="inventario.${idx}.nome" value="${esc(nome)}" aria-label="Nome do item">
-      <label>Qtd.<input type="number" min="1" inputmode="numeric" data-caminho="inventario.${idx}.quantidade" value="${esc(it.quantidade || 1)}"></label>
-      <label>Espaço<input type="number" min="0" step="0.25" inputmode="decimal" data-caminho="inventario.${idx}.espaco" value="${esc(it.espaco || 1)}"></label>
-      <span class="i-espaco">${fmtNum(espaco)} espaço(s) cada • ${fmtNum(total)} no total</span>
-      <div class="i-botoes">
-        <button type="button" data-usar-item="${idx}">Usar</button>
-        <button type="button" class="perigo" data-remover-item="${idx}" aria-label="Remover ${esc(nome)}">×</button>
-      </div></li>`;
-  }).join("")}</ul>`;
+  const coluna = (local) => {
+    const itens = ficha.inventario.map((it, idx) => ({ it, idx }))
+      .filter(({ it }) => (it.local || "carregado") === local);
+    return `<div class="equip-col">
+      <h3>${local === "carregado" ? "Itens Carregados" : "Itens Guardados"}</h3>
+      ${itens.length ? `<ul class="inventario">${itens.map(({ it, idx }) => {
+        const cat = POR_ID.get(it.id);
+        const nome = it.nome || (cat && cat.nome) || it.id;
+        const espaco = espacoItem(ficha, it.espaco);
+        const total = espaco * (Number(it.quantidade) || 1);
+        return `<li class="item-inventario" data-i="${idx}">
+          <input type="text" class="i-nome" data-caminho="inventario.${idx}.nome" value="${esc(nome)}" aria-label="Nome do item">
+          <label>Qtd.<input type="number" min="1" inputmode="numeric" data-caminho="inventario.${idx}.quantidade" value="${esc(it.quantidade || 1)}"></label>
+          <label>Slots<input type="number" min="0" step="0.25" inputmode="decimal" data-caminho="inventario.${idx}.espaco" value="${esc(it.espaco || 1)}"></label>
+          <label>Local<select data-caminho="inventario.${idx}.local">
+            <option value="carregado" ${(it.local || "carregado") === "carregado" ? "selected" : ""}>Carregado</option>
+            <option value="guardado" ${it.local === "guardado" ? "selected" : ""}>Guardado</option></select></label>
+          <span class="i-espaco">${fmtNum(espaco)} espaço(s) cada • ${fmtNum(total)} no total</span>
+          <div class="i-botoes">
+            <button type="button" data-usar-item="${idx}">Usar</button>
+            <button type="button" class="perigo" data-remover-item="${idx}" aria-label="Remover ${esc(nome)}">×</button>
+          </div></li>`;
+      }).join("")}</ul>` : `<p class="vazio">Nenhum item ${local}.</p>`}
+      <button type="button" data-novo-item="${local}">Adicionar item ${local}</button>
+    </div>`;
+  };
+  $("#area-inventario").innerHTML = `<div class="equipamento">${coluna("carregado")}${coluna("guardado")}</div>
+    <p class="resumo">Regra: 1 item = 1 espaço. Muito leves (meio espaço), duas mãos/armaduras leves (2),
+      armaduras pesadas (5), enormes (10), 1000 moedas (1). <b>Inventário Organizado</b> soma a Int ao limite e faz
+      itens de meio espaço ocuparem 1/4. Itens guardados não contam para a carga atual.</p>`;
 }
 
 function atualizarTotaisInventario() {
@@ -650,6 +702,52 @@ function usarItem(idx) {
   ativarAba("chat");
 }
 
+function renderPericias() {
+  const meio = meioNivel(ficha.nivel);
+  const treino = bonusTreino(ficha.nivel);
+  $("#area-pericias").innerHTML = `
+    <ul class="pericias">
+      <li class="pericias-cab"><span></span><span>Perícia</span><span>Total</span><span>½ Nível</span><span>Atributo</span><span>Treino</span><span>Outros</span><span>Rolar</span></li>
+      ${PERICIAS.map((p) => {
+        const s = ficha.pericias[p.id] || {};
+        const attrValor = Number(ficha.atributos[p.attr]) || 0;
+        const treinada = !!s.treinada;
+        const total = meio + attrValor + (treinada ? treino : 0) + (Number(s.outros) || 0);
+        return `<li class="pericia" data-id="${p.id}">
+          <input type="checkbox" data-caminho="pericias.${p.id}.treinada" ${treinada ? "checked" : ""} aria-label="Treinado em ${p.nome}">
+          <span class="p-nome">${p.nome}${p.somenteTreinada ? " *" : ""}</span>
+          <span class="p-col p-total">${sinalNum(total)}</span>
+          <span class="p-col p-meio">+${meio}</span>
+          <span class="p-col p-attr">${sinalNum(attrValor)}</span>
+          <span class="p-col p-treino">${treinada ? `+${treino}` : "—"}</span>
+          <input type="number" class="p-outros" inputmode="numeric" data-caminho="pericias.${p.id}.outros" value="${esc(s.outros || 0)}" aria-label="Outros bônus de ${p.nome}">
+          <button type="button" class="p-rolar" data-pericia="${p.id}" aria-label="Rolar ${p.nome}">${sinalNum(total)}</button>
+        </li>`;
+      }).join("")}
+    </ul>`;
+}
+
+function renderAliados() {
+  if (!ficha.aliados.length) {
+    $("#area-aliados").innerHTML = `<p class="vazio">Nenhum aliado anotado.</p>`;
+    return;
+  }
+  $("#area-aliados").innerHTML = `<ul class="lista-simples">${ficha.aliados.map((a, i) => `
+    <li><input type="text" data-caminho="aliados.${i}.nome" value="${esc(a.nome || "")}" placeholder="Nome do aliado">
+      <input type="text" data-caminho="aliados.${i}.origem" value="${esc(a.origem || "")}" placeholder="Poder/magia e tipo">
+      <button type="button" class="perigo" data-remover-aliado="${i}" aria-label="Remover aliado">×</button></li>`).join("")}</ul>`;
+}
+
+function renderVestidos() {
+  if (!ficha.itensVestidos.length) {
+    $("#area-vestidos").innerHTML = `<p class="vazio">Nenhum item vestido anotado (máximo de 4 itens com benefício).</p>`;
+    return;
+  }
+  $("#area-vestidos").innerHTML = `<ul class="lista-simples">${ficha.itensVestidos.map((nome, i) => `
+    <li><input type="text" data-caminho="itensVestidos.${i}" value="${esc(nome)}" placeholder="Item vestido">
+      <button type="button" class="perigo" data-remover-vestido="${i}" aria-label="Remover item vestido">×</button></li>`).join("")}</ul>`;
+}
+
 function montarFicha() {
   const f = ficha;
   const atributos = ATRIBUTOS.map((a) => `
@@ -657,136 +755,180 @@ function montarFicha() {
       <input type="number" inputmode="numeric" data-caminho="atributos.${a.id}" value="${esc(f.atributos[a.id])}" aria-label="${a.nome}">
     </label>`).join("");
 
-  const pericias = PERICIAS.map((p) => {
-    const s = f.pericias[p.id] || {};
-    return `
-      <li class="pericia" data-id="${p.id}">
-        <input type="checkbox" data-caminho="pericias.${p.id}.treinada" ${s.treinada ? "checked" : ""} aria-label="Treinado em ${p.nome}">
-        <span class="p-nome">${p.nome}<small>${sigla(p.attr)}${p.somenteTreinada ? ", exige treino" : ""}</small></span>
-        <input type="number" class="p-outros" inputmode="numeric" data-caminho="pericias.${p.id}.outros" value="${esc(s.outros || 0)}" aria-label="Outros bônus de ${p.nome}">
-        <button type="button" class="p-rolar" data-pericia="${p.id}" aria-label="Rolar ${p.nome}"></button>
-      </li>`;
-  }).join("");
-
   const classes = CLASSES.map((c) => `<option value="${c.id}" ${c.id === f.classeId ? "selected" : ""}>${c.nome}</option>`).join("");
   const racas = RACAS.map((r) => `<option value="${r.id}" ${r.id === f.racaId ? "selected" : ""}>${r.nome}</option>`).join("");
 
   $("#painel-ficha").innerHTML = `
-    <section class="bloco">
-      <h2>Personagem</h2>
-      <div class="grade id">
-        <label class="campo">Nome<input type="text" data-caminho="nome" value="${esc(f.nome)}"></label>
-        <label class="campo">Raça<select data-caminho="racaId"><option value="">Escolher</option>${racas}</select></label>
-        <label class="campo">Classe<select data-caminho="classeId"><option value="">Escolher</option>${classes}</select></label>
-        <label class="campo nivel">Nível<input type="number" min="1" max="20" inputmode="numeric" data-caminho="nivel" value="${esc(f.nivel)}"></label>
-      </div>
-    </section>
-
-    <section class="bloco">
-      <h2>Raça</h2>
-      <div id="area-raca"></div>
-    </section>
-
-    <section class="bloco">
-      <h2>Recursos</h2>
-      <div class="recursos">
-        <div class="recurso">
-          <b>PV</b>
-          <div class="par"><input type="number" inputmode="numeric" data-caminho="pv.atual" value="${esc(f.pv.atual)}" aria-label="PV atuais">/<input type="number" inputmode="numeric" data-caminho="pv.max" value="${esc(f.pv.max)}" aria-label="PV máximos"></div>
-          <div class="barra" id="barra-pv"><i></i></div>
+    <div id="sub-personagem" class="sub-painel">
+      <section class="bloco">
+        <h2>Personagem</h2>
+        <div class="grade id">
+          <label class="campo">Nome<input type="text" data-caminho="nome" value="${esc(f.nome)}"></label>
+          <label class="campo">Jogador(a)<input type="text" data-caminho="jogador" value="${esc(f.jogador)}"></label>
+          <label class="campo">Raça<select data-caminho="racaId"><option value="">Escolher</option>${racas}</select></label>
+          <label class="campo">Origem<input type="text" data-caminho="origem" value="${esc(f.origem)}"></label>
+          <label class="campo">Classe<select data-caminho="classeId"><option value="">Escolher</option>${classes}</select></label>
+          <label class="campo nivel">Nível<input type="number" min="1" max="20" inputmode="numeric" data-caminho="nivel" value="${esc(f.nivel)}"></label>
+          <label class="campo">Divindade<input type="text" data-caminho="divindade" value="${esc(f.divindade)}"></label>
         </div>
-        <div class="recurso">
-          <b>PM</b>
-          <div class="par"><input type="number" inputmode="numeric" data-caminho="pm.atual" value="${esc(f.pm.atual)}" aria-label="PM atuais">/<input type="number" inputmode="numeric" data-caminho="pm.max" value="${esc(f.pm.max)}" aria-label="PM máximos"></div>
-          <div class="barra" id="barra-pm"><i></i></div>
+      </section>
+
+      <section class="bloco">
+        <h2>Atributos</h2>
+        <div class="atributos">${atributos}</div>
+        <p class="resumo" id="resumo-nivel"></p>
+      </section>
+
+      <section class="bloco">
+        <h2>Pontos de Vida e Mana</h2>
+        <div class="recursos">
+          <div class="recurso">
+            <b>PV</b>
+            <div class="par"><input type="number" inputmode="numeric" data-caminho="pv.atual" value="${esc(f.pv.atual)}" aria-label="PV atuais">/<input type="number" inputmode="numeric" data-caminho="pv.max" value="${esc(f.pv.max)}" aria-label="PV máximos"></div>
+            <div class="barra" id="barra-pv"><i></i></div>
+          </div>
+          <div class="recurso">
+            <b>PM</b>
+            <div class="par"><input type="number" inputmode="numeric" data-caminho="pm.atual" value="${esc(f.pm.atual)}" aria-label="PM atuais">/<input type="number" inputmode="numeric" data-caminho="pm.max" value="${esc(f.pm.max)}" aria-label="PM máximos"></div>
+            <div class="barra" id="barra-pm"><i></i></div>
+          </div>
         </div>
-        <div class="recurso">
-          <b>Defesa</b>
-          <div class="defesa-valor" id="defesa"></div>
-          <label class="defesa-ajuste">Armadura e outros<input type="number" inputmode="numeric" data-caminho="defesaBonus" value="${esc(f.defesaBonus)}"></label>
+        <p class="resumo"><button type="button" id="calc-pvpm">Calcular PV e PM máximos</button><br>
+          Usa a classe, o nível e a Constituição, e inclui poderes que aumentam PM. Não inclui bônus de raça, origem ou o atributo-chave de conjuradores.</p>
+      </section>
+
+      <section class="bloco">
+        <h2>Ataques</h2>
+        <div id="lista-ataques"></div>
+        <button type="button" id="novo-ataque">Adicionar ataque</button>
+      </section>
+
+      <section class="bloco">
+        <h2>Defesa e outras características</h2>
+        <div class="defesa-linha">
+          <div class="recurso defesa-caixa">
+            <b>Defesa</b><div class="defesa-valor" id="defesa"></div>
+            <label class="defesa-ajuste">Atributo (Des)<span id="defesa-attr"></span></label>
+            <label class="defesa-ajuste">Outros<input type="number" inputmode="numeric" data-caminho="defesaBonus" value="${esc(f.defesaBonus)}"></label>
+          </div>
+          <label class="campo">Tamanho<input type="text" data-caminho="tamanho" value="${esc(f.tamanho)}"></label>
+          <label class="campo">Desloc. atual<input type="number" inputmode="numeric" data-caminho="deslocamento" value="${esc(f.deslocamento)}"> m</label>
+          <label class="campo">Distinção<input type="text" data-caminho="distincao" value="${esc(f.distincao)}"></label>
         </div>
-      </div>
-      <p class="resumo"><button type="button" id="calc-pvpm">Calcular PV e PM máximos</button><br>
-        Usa a classe, o nível e a Constituição, e inclui poderes que aumentam PM. Não inclui bônus de raça, origem ou o atributo-chave de conjuradores.</p>
-      <div class="carga">
-        <b>Carga</b>
-        <div class="barra" id="barra-carga"><i></i></div>
-        <p class="resumo" id="carga-resumo"></p>
-      </div>
-    </section>
+        <label class="campo">Proficiências &amp; Outras Características<textarea data-caminho="proficiencias" aria-label="Proficiências e outras características">${esc(f.proficiencias)}</textarea></label>
+      </section>
 
-    <section class="bloco">
-      <h2>Atributos</h2>
-      <div class="atributos">${atributos}</div>
-      <p class="resumo" id="resumo-nivel"></p>
-    </section>
+      <section class="bloco">
+        <h2>Perícias</h2>
+        <div id="area-pericias"></div>
+      </section>
+    </div>
 
-    <section class="bloco">
-      <h2>Classe e poderes</h2>
-      <div id="area-poderes"></div>
-    </section>
+    <div id="sub-poderes" class="sub-painel" hidden>
+      <section class="bloco">
+        <h2>Habilidades de Raça e Origem</h2>
+        <div id="area-raca"></div>
+        <p class="sub">Poderes de origem: serão adicionados em breve.</p>
+      </section>
+      <section class="bloco">
+        <h2>Defeitos</h2>
+        <textarea data-caminho="defeitosTexto" aria-label="Defeitos" placeholder="Um defeito por linha">${esc(f.defeitosTexto)}</textarea>
+      </section>
+      <section class="bloco">
+        <h2>Habilidades de Classe e Poderes</h2>
+        <div id="area-poderes"></div>
+      </section>
+      <section class="bloco">
+        <h2>Magias</h2>
+        <div id="area-magias"></div>
+      </section>
+      <section class="bloco">
+        <h2>Aliados</h2>
+        <div id="area-aliados"></div>
+        <button type="button" id="novo-aliado">Adicionar aliado</button>
+      </section>
+      <section class="bloco">
+        <h2>Informações Adicionais</h2>
+        <label class="campo">Benefícios<textarea data-caminho="beneficiosTexto" aria-label="Benefícios">${esc(f.beneficiosTexto)}</textarea></label>
+        <label class="campo">Deveres<textarea data-caminho="deveresTexto" aria-label="Deveres">${esc(f.deveresTexto)}</textarea></label>
+        <label class="campo">Obrigações &amp; Restrições da divindade<textarea data-caminho="obrigacoesTexto" aria-label="Obrigações e restrições">${esc(f.obrigacoesTexto)}</textarea></label>
+        <p class="sub">A ligação com deuses e origens será feita em atualização futura.</p>
+      </section>
+    </div>
 
-    <section class="bloco">
-      <h2>Magias</h2>
-      <div id="area-magias"></div>
-    </section>
-
-    <section class="bloco">
-      <h2>Inventário</h2>
-      <div id="area-inventario"></div>
-      <button type="button" id="novo-item">Adicionar item avulso</button>
-      <p class="resumo">Limite: 10 espaços + 2 por ponto de Força (−1 por Força negativa).
-        <b>Inventário Organizado</b> soma sua Inteligência ao limite e faz itens de meio espaço ocuparem 1/4.</p>
-    </section>
-
-    <section class="bloco">
-      <h2>Perícias</h2>
-      <ul class="pericias">
-        <li class="pericias-cab"><span></span><span>Perícia</span><span>Outros</span><span>Rolar</span></li>
-        ${pericias}
-      </ul>
-    </section>
-
-    <section class="bloco">
-      <h2>Ataques</h2>
-      <div id="lista-ataques"></div>
-      <button type="button" id="novo-ataque">Adicionar ataque</button>
-    </section>
-
-    <section class="bloco">
-      <h2>Anotações</h2>
-      <textarea data-caminho="notas" aria-label="Anotações">${esc(f.notas)}</textarea>
-    </section>
-
-    <section class="bloco">
-      <details>
-        <summary>Backup da ficha</summary>
-        <div class="backup-botoes">
-          <button type="button" id="exportar">Exportar</button>
-          <button type="button" id="importar">Importar</button>
+    <div id="sub-equipamento" class="sub-painel" hidden>
+      <section class="bloco">
+        <h2>Itens Vestidos</h2>
+        <div id="area-vestidos"></div>
+        <button type="button" id="novo-vestido">Adicionar item vestido</button>
+      </section>
+      <section class="bloco">
+        <h2>Anotações Extras</h2>
+        <textarea data-caminho="notas" aria-label="Anotações extras">${esc(f.notas)}</textarea>
+      </section>
+      <section class="bloco">
+        <h2>Equipamento</h2>
+        <div class="equipamento-total"><label class="campo">T$<input type="number" inputmode="numeric" data-caminho="dinheiro" value="${esc(f.dinheiro)}"></label></div>
+        <div id="area-inventario"></div>
+        <div class="carga">
+          <div><b>Carga atual</b> <span id="carga-atual"></span></div>
+          <div><b>Sobrecarga</b> <span id="carga-sobrecarga"></span></div>
+          <div><b>Limite de carga</b> <span id="carga-limite"></span></div>
+          <div><b>Bônus de carga</b> <span id="carga-bonus"></span></div>
+          <div class="barra" id="barra-carga"><i></i></div>
+          <p class="resumo" id="carga-resumo"></p>
         </div>
-        <textarea id="backup" aria-label="Texto do backup" placeholder="Exporte para copiar a ficha. Cole aqui e clique em Importar para restaurar."></textarea>
-      </details>
-    </section>`;
+      </section>
+      <section class="bloco">
+        <details>
+          <summary>Backup da ficha</summary>
+          <div class="backup-botoes">
+            <button type="button" id="exportar">Exportar</button>
+            <button type="button" id="importar">Importar</button>
+          </div>
+          <textarea id="backup" aria-label="Texto do backup" placeholder="Exporte para copiar a ficha. Cole aqui e clique em Importar para restaurar."></textarea>
+        </details>
+      </section>
+    </div>`;
+  renderPericias();
   renderPoderes();
   renderRaca();
   renderMagias();
+  renderAliados();
+  renderVestidos();
   renderInventario();
   renderAtaques();
+  atualizarDerivados();
 }
 
 function atualizarDerivados() {
   if (!$("#defesa")) return;
+  const defDes = Number(ficha.atributos.des) || 0;
   $("#defesa").textContent = defesa(ficha) + bonusDefesaPoderes(ficha);
+  $("#defesa-attr").textContent = sinalNum(defDes);
   $("#resumo-nivel").textContent =
     `Meio nível: ${meioNivel(ficha.nivel)}. Bônus de treino: ${sinalNum(bonusTreino(ficha.nivel))}.`;
 
+  const meio = meioNivel(ficha.nivel);
+  const treino = bonusTreino(ficha.nivel);
   for (const p of PERICIAS) {
     const li = $(`.pericia[data-id="${p.id}"]`);
-    const treinada = !!(ficha.pericias[p.id] && ficha.pericias[p.id].treinada);
+    if (!li) continue;
+    const s = ficha.pericias[p.id] || {};
+    const treinada = !!s.treinada;
+    const attrValor = Number(ficha.atributos[p.attr]) || 0;
+    const total = meio + attrValor + (treinada ? treino : 0) + (Number(s.outros) || 0);
     li.classList.toggle("treinada", treinada);
+    const totalEl = $(".p-total", li);
+    const meioEl = $(".p-meio", li);
+    const attrEl = $(".p-attr", li);
+    const treinoEl = $(".p-treino", li);
+    if (totalEl) totalEl.textContent = sinalNum(total);
+    if (meioEl) meioEl.textContent = `+${meio}`;
+    if (attrEl) attrEl.textContent = sinalNum(attrValor);
+    if (treinoEl) treinoEl.textContent = treinada ? `+${treino}` : "—";
     const botao = $(".p-rolar", li);
-    botao.textContent = sinalNum(bonusPericia(ficha, p));
+    botao.textContent = sinalNum(total);
     botao.disabled = !!p.somenteTreinada && !treinada;
     botao.title = botao.disabled ? "Esta perícia exige treino" : `Rolar ${p.nome}`;
   }
@@ -798,13 +940,16 @@ function atualizarDerivados() {
   const carga = situacaoCarga(ficha);
   const pctCarga = carga.limite > 0 ? Math.max(0, Math.min(100, (carga.ocupados / carga.limite) * 100)) : 0;
   $("#barra-carga i").style.width = `${pctCarga}%`;
-  $("#carga-resumo").textContent =
-    `${fmtNum(carga.ocupados)} de ${fmtNum(carga.limite)} espaços (máximo ${fmtNum(carga.maximo)})${carga.aviso ? ` — ${carga.aviso}` : ""}`;
+  $("#carga-atual").textContent = fmtNum(carga.ocupados);
+  $("#carga-sobrecarga").textContent = fmtNum(carga.limite);
+  $("#carga-limite").textContent = fmtNum(carga.maximo);
+  $("#carga-bonus").textContent = sinalNum(bonusCarga(ficha));
+  $("#carga-resumo").textContent = carga.aviso || "";
   $("#barra-carga i").classList.toggle("sobrecarregado", carga.sobrecarregado);
   atualizarTotaisInventario();
   ficha.ataques.forEach((a, i) => {
     const alvo = $(`[data-total-ataque="${i}"]`);
-    if (alvo) alvo.textContent = `Teste de ataque: 1d20 ${sinalNum(bonusAtaque(a))} (${periciaDe(a.pericia).nome} + bônus extra)`;
+    if (alvo) alvo.textContent = `1d20 ${sinalNum(bonusAtaque(a))}`;
   });
 }
 
@@ -842,10 +987,12 @@ function ligarEventosFicha() {
       renderRaca();
     }
     if (caminho === "classeId" || caminho === "nivel") {
+      renderPericias();
       renderPoderes();
       renderMagias();
     }
     if (caminho.startsWith("ataques.") && caminho.endsWith(".pericia")) atualizarDerivados();
+    if (caminho.startsWith("inventario.") && caminho.endsWith(".local")) renderInventario();
     atualizarDerivados();
     salvarFicha();
   });
@@ -901,10 +1048,26 @@ function ligarEventosFicha() {
       ficha.magias = ficha.magias.filter((id) => id !== botao.dataset.removerMagia);
       renderMagias();
       salvarFicha();
-    } else if (botao.id === "novo-item") {
-      ficha.inventario.push({ id: "item-custom", nome: "Novo item", espaco: 1, quantidade: 1, descricao: "" });
+    } else if (botao.dataset.novoItem) {
+      ficha.inventario.push({ id: "item-custom", nome: "Novo item", espaco: 1, quantidade: 1, descricao: "", local: botao.dataset.novoItem });
       renderInventario();
       atualizarDerivados();
+      salvarFicha();
+    } else if (botao.id === "novo-aliado") {
+      ficha.aliados.push({ nome: "", origem: "" });
+      renderAliados();
+      salvarFicha();
+    } else if (botao.dataset.removerAliado) {
+      ficha.aliados.splice(Number(botao.dataset.removerAliado), 1);
+      renderAliados();
+      salvarFicha();
+    } else if (botao.id === "novo-vestido") {
+      ficha.itensVestidos.push("");
+      renderVestidos();
+      salvarFicha();
+    } else if (botao.dataset.removerVestido) {
+      ficha.itensVestidos.splice(Number(botao.dataset.removerVestido), 1);
+      renderVestidos();
       salvarFicha();
     } else if (botao.dataset.usarItem) {
       usarItem(Number(botao.dataset.usarItem));
@@ -960,6 +1123,8 @@ function renderCompendio() {
       <summary>${esc(i.nome)}<small>${esc(i.origem)}</small></summary>
       ${i.prereq ? `<p class="prereq">Pré-requisito: ${esc(i.prereq)}</p>` : ""}
       <p>${esc(i.texto)}</p>
+      ${i.aprimoramentos && i.aprimoramentos.length
+        ? `<p class="sub">Aprimoramentos</p><ul class="aprimoramentos">${i.aprimoramentos.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
       <div class="item-botoes">
         <button type="button" data-chat="${esc(i.id)}">Enviar ao chat</button>
         ${i.tipo !== "habilidade" ? `<button type="button" data-add="${esc(i.id)}">Adicionar à ficha</button>` : ""}
@@ -979,7 +1144,8 @@ function ligarEventosCompendio() {
       const i = POR_ID.get(botao.dataset.chat);
       publicar({
         ...base(), tipo: "poder", rotulo: i.nome, detalhe: i.origem,
-        texto: (i.prereq ? `Pré-requisito: ${i.prereq}. ` : "") + i.texto.slice(0, 560),
+        texto: ((i.prereq ? `Pré-requisito: ${i.prereq}. ` : "") + i.texto +
+          (i.aprimoramentos && i.aprimoramentos.length ? `\nAprimoramentos: ${i.aprimoramentos.join(" ")}` : "")).slice(0, 700),
       });
       ativarAba("chat");
     } else if (botao.dataset.add) {
@@ -998,7 +1164,7 @@ function ligarEventosCompendio() {
           botao.textContent = "Já está no inventário";
           return;
         }
-        ficha.inventario.push({ id: i.id, nome: i.nome, espaco: i.espaco, quantidade: 1, descricao: i.texto });
+        ficha.inventario.push({ id: i.id, nome: i.nome, espaco: i.espaco, quantidade: 1, descricao: i.texto, local: "guardado" });
         renderInventario();
         atualizarDerivados();
         salvarFicha();
@@ -1022,8 +1188,11 @@ function ligarEventosCompendio() {
 /* ---------- Início ---------- */
 
 function ligarEventosChat() {
-  for (const b of document.querySelectorAll("[role=tab]")) {
+  for (const b of document.querySelectorAll(".abas [role=tab]")) {
     b.addEventListener("click", () => ativarAba(b.id.replace("aba-", "")));
+  }
+  for (const b of document.querySelectorAll(".subabas [role=tab]")) {
+    b.addEventListener("click", () => ativarSubaba(b.id.replace("subaba-", "")));
   }
 
   for (const b of document.querySelectorAll("[data-dado]")) {

@@ -368,13 +368,19 @@ export function expressaoDano(base, { dano = 0, danoDados = [], extraDadoArma = 
 /** Custo em PM para lançar uma magia de cada círculo (Tabela 4-1 do livro). */
 export const CUSTO_MAGIA = [1, 3, 6, 10, 15];
 
-/** Limite de carga em espaços: 10 + 2 por Força (–1 por Força negativa). */
+/** Bônus de carga de poderes/origens (ex.: Inventário Organizado, Mochileiro). */
+export function bonusCarga(ficha) {
+  let bonus = 0;
+  if (tem(ficha, "geral-inventario-organizado")) bonus += attr(ficha, "int");
+  if (tem(ficha, "origem-mochileiro")) bonus += 5;
+  return bonus;
+}
+
+/** Limite de carga em espaços: 10 + 2 por Força (–1 por Força negativa) + bônus. */
 export function limiteEspacos(ficha) {
   const forca = attr(ficha, "for");
-  let limite = 10 + (forca >= 0 ? 2 * forca : forca);
-  if (tem(ficha, "geral-inventario-organizado")) limite += attr(ficha, "int");
-  if (tem(ficha, "origem-mochileiro")) limite += 5;
-  return Math.max(0, limite);
+  const base = 10 + (forca >= 0 ? 2 * forca : forca);
+  return Math.max(0, base + bonusCarga(ficha));
 }
 
 /** Inventário Organizado faz itens muito leves (meio espaço) ocuparem 1/4. */
@@ -386,9 +392,9 @@ export function espacoItem(ficha, espaco) {
 
 /** Soma dos espaços ocupados, considerando a quantidade de cada item. */
 export function espacosOcupados(ficha) {
-  return (Array.isArray(ficha.inventario) ? ficha.inventario : []).reduce(
-    (total, item) => total + espacoItem(ficha, item.espaco) * (Number(item.quantidade) || 1), 0
-  );
+  return (Array.isArray(ficha.inventario) ? ficha.inventario : [])
+    .filter((item) => (item.local || "carregado") !== "guardado")
+    .reduce((total, item) => total + espacoItem(ficha, item.espaco) * (Number(item.quantidade) || 1), 0);
 }
 
 /** Situação da carga: normal, sobrecarregado ou acima do dobro do limite. */

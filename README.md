@@ -6,9 +6,16 @@ Extensão com **chat de rolagens**, **ficha**, **compêndio de poderes** e **jan
 ## O que já tem
 
 - **Chat**: rolagens em tempo real para todos os jogadores. Botões de d4 a d100, `2d6+3` ou `/r 1d20+5`.
-- **Ficha**: personagem, PV/PM, Defesa, atributos, 29 perícias, ataques e anotações.
-  - Escolha a **classe** e o **nível**; o botão "Calcular PV e PM máximos" usa a tabela da classe.
-  - Mostra as **habilidades de classe** liberadas até o nível atual.
+- **Ficha** em três sub-abas, seguindo o modelo da ficha impressa:
+  - **Personagem**: nome, jogador, raça, origem, classe, nível e divindade; atributos, PV/PM,
+    ataques (nome, bônus, dano, crítico, tipo, alcance), Defesa, tamanho, deslocamento, distinção,
+    proficiências e as 29 perícias com total, ½ nível, atributo, treino e outros.
+    O botão "Calcular PV e PM máximos" usa a tabela da classe e poderes que aumentam PM.
+  - **Poderes & Magias**: habilidades de raça/origem, defeitos, habilidades de classe e poderes
+    (de classe, gerais, concedidos e da Tormenta), magias e aliados. Informações adicionais
+    (benefícios, deveres e obrigações) estão preparadas para ligação futura com deuses.
+  - **Equipamento**: itens vestidos, anotações extras, itens carregados/guardados com T$ e
+    carga atual, sobrecarga, limite e bônus de carga.
   - Cada ataque usa **Luta ou Pontaria** (o bônus da perícia é somado sozinho) e tem botões Atacar, Dano e Dano crítico.
 - **Compêndio**: 14 classes (habilidades e poderes de classe), poderes gerais
   (combate, destino, magia, concedidos e Tormenta), magias arcanas/divinas e itens.
@@ -16,7 +23,8 @@ Extensão com **chat de rolagens**, **ficha**, **compêndio de poderes** e **jan
 - **Raças**: as 17 raças do livro, com ajustes de atributo e habilidades raciais. O botão
   "Aplicar ajustes fixos de atributo" soma os modificadores fixos; escolhas livres são manuais.
 - **Magias**: seção separada por círculos (1º a 5º), com custo de PM da Tabela 4-1
-  (1/3/6/10/15) e CD calculada pelo atributo-chave da classe. "Lançar" gasta os PM e envia ao chat.
+  (1/3/6/10/15), CD calculada pelo atributo-chave da classe e todos os **aprimoramentos**
+  (com seus custos em +PM) extraídos do livro. "Lançar" gasta os PM e envia ao chat.
 - **Inventário**: itens com quantidade e espaços, limite de carga (10 + 2 por Força,
   –1 por Força negativa), aviso de sobrecarga e teto do dobro do limite.
   **Inventário Organizado** é automático: soma a Inteligência ao limite e faz itens de

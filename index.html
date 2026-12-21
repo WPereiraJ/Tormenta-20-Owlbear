@@ -33,7 +33,16 @@
     </form>
   </section>
 
-  <section id="painel-ficha" role="tabpanel" aria-labelledby="aba-ficha" hidden></section>
+  <section id="painel-ficha" role="tabpanel" aria-labelledby="aba-ficha" hidden>
+    <nav class="subabas" role="tablist" aria-label="Partes da ficha">
+      <button type="button" role="tab" id="subaba-personagem" aria-selected="true" aria-controls="sub-personagem">Personagem</button>
+      <button type="button" role="tab" id="subaba-poderes" aria-selected="false" aria-controls="sub-poderes">Poderes &amp; Magias</button>
+      <button type="button" role="tab" id="subaba-equipamento" aria-selected="false" aria-controls="sub-equipamento">Equipamento</button>
+    </nav>
+    <div id="sub-personagem" class="sub-painel" role="tabpanel"></div>
+    <div id="sub-poderes" class="sub-painel" role="tabpanel" hidden></div>
+    <div id="sub-equipamento" class="sub-painel" role="tabpanel" hidden></div>
+  </section>
 
   <section id="painel-compendio" role="tabpanel" aria-labelledby="aba-compendio" hidden>
     <div class="filtros">

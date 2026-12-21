@@ -65,16 +65,26 @@ export function defesa(ficha) {
   return 10 + (Number(ficha.atributos.des) || 0) + (Number(ficha.defesaBonus) || 0);
 }
 
-export const ataquePadrao = () => ({ nome: "", pericia: "luta", bonus: 0, dano: "1d6", margem: 20, mult: 2, pendente: null });
+export const ataquePadrao = () => ({
+  nome: "", pericia: "luta", bonus: 0, dano: "1d6", margem: 20, mult: 2,
+  tipo: "", alcance: "", pendente: null,
+});
 
 export function fichaPadrao() {
   return {
     nome: "",
+    jogador: "",
     raca: "",
     racaId: "",
+    origem: "",
     classe: "",
     classeId: "",
     nivel: 1,
+    divindade: "",
+    tamanho: "Médio",
+    deslocamento: 9,
+    distincao: "",
+    proficiencias: "",
     atributos: { for: 0, des: 0, con: 0, int: 0, sab: 0, car: 0 },
     pv: { atual: 0, max: 0 },
     pm: { atual: 0, max: 0 },
@@ -85,6 +95,13 @@ export function fichaPadrao() {
     efeitos: {},
     magias: [],
     inventario: [],
+    aliados: [],
+    itensVestidos: [],
+    defeitosTexto: "",
+    beneficiosTexto: "",
+    deveresTexto: "",
+    obrigacoesTexto: "",
+    dinheiro: 0,
     notas: "",
   };
 }
@@ -100,8 +117,10 @@ export function mesclarFicha(salva) {
   f.pericias = salva.pericias && typeof salva.pericias === "object" ? salva.pericias : {};
   f.poderes = Array.isArray(salva.poderes) ? salva.poderes.filter((p) => typeof p === "string") : [];
   f.efeitos = salva.efeitos && typeof salva.efeitos === "object" ? salva.efeitos : {};
-  f.magias = Array.isArray(salva.magias) ? salva.magias.filter((m) => m && typeof m.id === "string") : [];
+  f.magias = Array.isArray(salva.magias) ? salva.magias.filter((m) => typeof m === "string") : [];
   f.inventario = Array.isArray(salva.inventario) ? salva.inventario.filter((i) => i && typeof i.id === "string") : [];
+  f.aliados = Array.isArray(salva.aliados) ? salva.aliados.filter((a) => a && typeof a === "object") : [];
+  f.itensVestidos = Array.isArray(salva.itensVestidos) ? salva.itensVestidos.filter((i) => typeof i === "string") : [];
   f.ataques = Array.isArray(salva.ataques)
     ? salva.ataques.map((a) => ({ ...ataquePadrao(), ...a }))
     : [];

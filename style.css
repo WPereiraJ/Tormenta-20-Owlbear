@@ -138,7 +138,12 @@ input[type="number"] { text-align: center; }
 label.campo { display: flex; flex-direction: column; font-size: 0.85rem; color: var(--suave); gap: 0.15rem; }
 label.campo input { color: var(--texto); font-size: 1rem; }
 
-.recursos { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; }
+/* Sub-abas da ficha */
+.subabas { display: flex; gap: 0.25rem; padding: 0.4rem 0 0.6rem; border-bottom: 1px solid var(--linha); }
+.subabas button { flex: 1; padding: 0.4rem 0.2rem; font-family: var(--serifa); font-size: 0.95rem; font-weight: 700; color: var(--suave); border-bottom: 2px solid transparent; }
+.subabas button[aria-selected="true"] { color: var(--latao); border-bottom-color: var(--latao); }
+
+.recursos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .recurso { background: var(--papel); border-radius: 6px; padding: 0.45rem 0.5rem; }
 .recurso b { font-family: var(--serifa); }
 .recurso .par { display: flex; align-items: center; gap: 0.25rem; margin: 0.25rem 0; }
@@ -151,35 +156,51 @@ label.campo input { color: var(--texto); font-size: 1rem; }
 .carga { margin-top: 0.6rem; padding-top: 0.4rem; border-top: 1px solid var(--linha); }
 .carga b { font-family: var(--serifa); }
 .defesa-valor { font-family: var(--serifa); font-size: 2rem; line-height: 1.1; text-align: center; }
-.defesa-ajuste { font-size: 0.8rem; color: var(--suave); }
+.defesa-ajuste { font-size: 0.8rem; color: var(--suave); display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; }
+.defesa-ajuste input { width: 4.5rem; text-align: center; }
+.defesa-linha { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; align-items: start; }
+.defesa-linha .defesa-caixa { grid-row: span 1; }
+.defesa-linha label.campo { font-size: 0.8rem; }
 
 .atributos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
 .attr { background: var(--papel); border-radius: 6px; padding: 0.4rem; text-align: center; display: flex; flex-direction: column; gap: 0.2rem; }
 .attr span { font-family: var(--serifa); font-weight: 700; color: var(--latao); }
 .resumo { color: var(--suave); font-size: 0.88rem; margin: 0.4rem 0 0; }
 
-.pericias { list-style: none; margin: 0; padding: 0; }
+.pericias { list-style: none; margin: 0; padding: 0; font-size: 0.82rem; }
 .pericia, .pericias-cab {
   display: grid;
-  grid-template-columns: 1.6rem 1fr 3.4rem 3.6rem;
-  gap: 0.4rem;
+  grid-template-columns: 1.4rem 1fr 2.5rem 2.5rem 2.5rem 2.5rem 3rem 3rem;
+  gap: 0.2rem;
   align-items: center;
 }
 .pericia { padding: 0.2rem 0; border-bottom: 1px solid var(--papel2); }
-.pericias-cab { color: var(--suave); font-size: 0.8rem; padding-bottom: 0.2rem; }
+.pericias-cab { color: var(--suave); font-size: 0.72rem; padding-bottom: 0.2rem; }
 .pericias-cab span:nth-child(n+3) { text-align: center; }
+.p-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-nome small { color: var(--suave); margin-left: 0.35rem; font-size: 0.78rem; }
 .pericia.treinada .p-nome { color: var(--latao); font-weight: 500; }
-.p-rolar { padding: 0.25rem 0; font-weight: 700; }
-.p-outros { padding: 0.2rem; }
+.p-col { text-align: center; color: var(--suave); }
+.p-total { color: var(--texto); font-weight: 700; }
+.p-rolar { padding: 0.2rem 0; font-weight: 700; font-size: 0.85rem; }
+.p-outros { padding: 0.2rem; font-size: 0.85rem; }
 
-.ataques { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-.ataque { background: var(--papel); border-radius: 6px; padding: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
-.a-nome { font-weight: 700; }
-.a-campos { display: grid; grid-template-columns: 0.8fr 1.6fr 0.8fr 0.8fr; gap: 0.35rem; }
-.a-campos label { display: flex; flex-direction: column; font-size: 0.78rem; color: var(--suave); gap: 0.1rem; }
-.a-campos input { color: var(--texto); font-size: 0.95rem; padding: 0.25rem; }
-.a-botoes { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.tabela-ataques { overflow-x: auto; margin-bottom: 0.5rem; }
+.ataques-cab, .ataque { display: grid; grid-template-columns: 5.5rem 6.5rem 5rem 4rem 4.5rem 5rem; gap: 0.35rem; min-width: 34rem; }
+.ataques-cab { font-size: 0.72rem; color: var(--suave); padding: 0 0.3rem 0.2rem; }
+.ataques { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.ataque { background: var(--papel); border-radius: 6px; padding: 0.45rem; align-items: start; }
+.a-nome { font-weight: 700; font-size: 0.9rem; }
+.a-teste { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.a-bonus-total { color: var(--latao); font-size: 0.8rem; }
+.a-campos { display: grid; grid-template-columns: 1fr 2.6rem; gap: 0.25rem; }
+.a-campos label { display: flex; flex-direction: column; font-size: 0.7rem; color: var(--suave); gap: 0.1rem; }
+.a-campos input, .a-critico input { color: var(--texto); font-size: 0.85rem; padding: 0.2rem; }
+.a-dano, .a-tipo, .a-alcance { font-size: 0.85rem; padding: 0.25rem; }
+.a-critico { display: grid; grid-template-columns: 2.2rem 2.2rem; gap: 0.15rem; font-size: 0.8rem; color: var(--suave); align-items: center; }
+.a-critico span { display: flex; align-items: center; gap: 0.1rem; }
+.pendente { grid-column: 1 / -1; }
+.a-botoes { grid-column: 1 / -1; display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .a-botoes button:first-child { border-color: var(--latao); color: var(--latao); font-weight: 700; }
 .a-botoes .perigo { margin-left: auto; }
 .vazio { color: var(--suave); margin: 0 0 0.5rem; }
@@ -229,13 +250,27 @@ select.campo-sel, .grade select { background: var(--tinta); border: 1px solid va
 .circulo > summary { color: var(--latao); }
 .circulo > summary small { color: var(--suave); font-family: var(--fonte); font-weight: 400; font-size: 0.8rem; margin-left: 0.3rem; }
 .inventario { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
-.item-inventario { background: var(--papel); border-radius: 6px; padding: 0.35rem 0.5rem; display: grid; grid-template-columns: 1fr 3.6rem 4.2rem; gap: 0.3rem 0.5rem; align-items: center; }
-.item-inventario .i-nome { font-weight: 700; min-width: 0; }
+.item-inventario { background: var(--papel); border-radius: 6px; padding: 0.35rem 0.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 0.5rem; align-items: center; }
+.item-inventario .i-nome { font-weight: 700; min-width: 0; grid-column: 1 / -1; }
 .item-inventario label { display: flex; flex-direction: column; font-size: 0.75rem; color: var(--suave); gap: 0.1rem; }
 .item-inventario input { padding: 0.2rem; font-size: 0.9rem; color: var(--texto); }
 .item-inventario .i-espaco { grid-column: 1 / -1; font-size: 0.8rem; color: var(--suave); }
 .item-inventario .i-botoes { grid-column: 1 / -1; display: flex; gap: 0.3rem; }
 .item-inventario .i-botoes .perigo { margin-left: auto; }
+.magias-cab { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; font-size: 0.82rem; color: var(--suave); margin-bottom: 0.6rem; }
+.magias-cab b { color: var(--texto); }
+.aprimoramentos { list-style: none; margin: 0.4rem 0 0; padding: 0; }
+.aprimoramentos li { font-size: 0.86rem; color: var(--latao); padding: 0.15rem 0 0.15rem 0.6rem; border-left: 2px solid var(--linha); margin-bottom: 0.2rem; overflow-wrap: anywhere; }
+.lista-simples { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.lista-simples li { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.3rem; align-items: center; background: var(--papel); border-radius: 6px; padding: 0.35rem 0.5rem; }
+.lista-simples input { font-size: 0.9rem; padding: 0.25rem; }
+.equipamento { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; align-items: start; }
+.equip-col h3 { font-family: var(--serifa); font-size: 0.95rem; color: var(--latao); margin: 0 0 0.35rem; }
+.equipamento-total { display: flex; justify-content: flex-end; margin-bottom: 0.5rem; }
+.equipamento-total input { width: 6rem; }
+.carga { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.8rem; margin-top: 0.7rem; padding-top: 0.5rem; border-top: 1px solid var(--linha); font-size: 0.85rem; }
+.carga b { font-family: var(--serifa); font-weight: 400; color: var(--suave); }
+.carga .barra, .carga .resumo { grid-column: 1 / -1; }
 
 /* Janela de poderes */
 dialog { background: var(--papel); color: var(--texto); border: 1px solid var(--latao); border-radius: 10px; padding: 1rem; width: min(92vw, 380px); max-height: 88vh; overflow-y: auto; }
