@@ -107,6 +107,7 @@ export function fichaPadrao() {
     deveresTexto: "",
     obrigacoesTexto: "",
     dinheiro: 0,
+    limitePMBonus: 0,
     notas: "",
   };
 }

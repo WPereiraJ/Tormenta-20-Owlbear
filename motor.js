@@ -462,3 +462,28 @@ export function cdMagia(ficha) {
   if (!attrId) return null;
   return 10 + Math.floor(nivelDe(ficha) / 2) + attr(ficha, attrId);
 }
+
+/** Limite de PM gastos numa magia: nível + atributo-chave com Magia Ilimitada + extras. */
+export function limitePMMagia(ficha) {
+  let limite = nivelDe(ficha);
+  if (tem(ficha, "geral-magia-ilimitada")) {
+    const attrId = ATRIBUTO_MAGIA[ficha.classeId];
+    if (attrId) limite += attr(ficha, attrId);
+  }
+  limite += Number(ficha.limitePMBonus) || 0;
+  return Math.max(0, limite);
+}
+
+/** Interpreta um aprimoramento: custo, descrição e se é cumulativo (texto começa com "aumenta"). */
+export function parseAprimoramento(texto) {
+  const bruto = String(texto || "").trim();
+  const m = /^\+(\d+)\s*PM\s*:\s*(.*)$/i.exec(bruto);
+  if (m) {
+    const descricao = m[2].trim();
+    return { custo: Number(m[1]), descricao, cumulativo: /^aumenta\b/i.test(descricao), truque: false, bruto };
+  }
+  if (/^Truque\s*:/i.test(bruto)) {
+    return { custo: 0, descricao: bruto.replace(/^Truque\s*:\s*/i, ""), cumulativo: false, truque: true, bruto };
+  }
+  return { custo: 0, descricao: bruto, cumulativo: false, truque: false, bruto };
+}

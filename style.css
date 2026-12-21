@@ -260,6 +260,10 @@ select.campo-sel, .grade select { background: var(--tinta); border: 1px solid va
 .item-inventario .i-botoes .perigo { margin-left: auto; }
 .magias-cab { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; font-size: 0.82rem; color: var(--suave); margin-bottom: 0.6rem; }
 .magias-cab b { color: var(--texto); }
+.magias-cab small { white-space: nowrap; }
+.limite-extra { width: 3rem; padding: 0.1rem; text-align: center; }
+.opcao .condicao { font-size: 0.85rem; color: var(--suave); margin: 0.2rem 0; }
+.opcao label.campo { max-width: 6rem; }
 .aprimoramentos { list-style: none; margin: 0.4rem 0 0; padding: 0; }
 .aprimoramentos li { font-size: 0.86rem; color: var(--latao); padding: 0.15rem 0 0.15rem 0.6rem; border-left: 2px solid var(--linha); margin-bottom: 0.2rem; overflow-wrap: anywhere; }
 .lista-simples { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }

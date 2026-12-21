@@ -11,6 +11,7 @@ import { ITENS } from "./dados/itens.js";
 import { MAGIAS } from "./dados/magias.js";
 import {
   disponiveis, ativos, resolver, expressaoDano, CUSTO_MAGIA, cdMagia, ATRIBUTO_MAGIA,
+  limitePMMagia, parseAprimoramento,
   limiteEspacos, espacoItem, situacaoCarga, bonusCarga, bonusDefesaPoderes, pmMaximoPoderes,
 } from "./motor.js";
 
@@ -590,10 +591,13 @@ function renderMagias() {
   const attrId = ATRIBUTO_MAGIA[ficha.classeId];
   const mod = attrId ? (Number(ficha.atributos[attrId]) || 0) : 0;
   const cd = cdMagia(ficha);
+  const ilimitada = ficha.poderes.includes("geral-magia-ilimitada") ? " (Magia Ilimitada)" : "";
   const cabecalho = `<div class="magias-cab">
     <span>Atributo-chave: <b>${attrId ? esc(sigla(attrId)) : "—"}</b></span>
     <span>Mod: <b>${sinalNum(mod)}</b></span>
     <span>Teste de Resistência (CD): <b>${cd !== null ? cd : "—"}</b></span>
+    <span>Limite de PM: <b id="limite-pm-valor">${limitePMMagia(ficha)}</b>${ilimitada}
+      <small>outros: <input type="number" class="limite-extra" data-caminho="limitePMBonus" value="${esc(ficha.limitePMBonus || 0)}" aria-label="Bônus extra de limite de PM"></small></span>
   </div>`;
   const grupos = [1, 2, 3, 4, 5].map((circulo) => ({
     circulo,
@@ -622,27 +626,75 @@ function renderMagias() {
     </details>`).join("") + `<p class="resumo">Custo padrão: 1º 1 PM, 2º 3 PM, 3º 6 PM, 4º 10 PM, 5º 15 PM.</p>`;
 }
 
+/** Lê as escolhas de aprimoramentos: custo total e linhas para o chat. */
+function lerAprimoramentos(raiz, apr, custoBase) {
+  const truque = apr.findIndex((a, i) => a.truque && $(`[data-apr="${i}"]`, raiz)?.checked);
+  if (truque >= 0) return { total: 0, linhas: [`Truque: ${apr[truque].descricao}`] };
+  let total = custoBase;
+  const linhas = [];
+  apr.forEach((a, i) => {
+    const cb = $(`[data-apr="${i}"]`, raiz);
+    if (!cb || !cb.checked) return;
+    const qtdEl = a.cumulativo ? $(`[data-qtd="${i}"]`, raiz) : null;
+    const qtd = a.cumulativo ? Math.max(1, Number(qtdEl && qtdEl.value) || 1) : 1;
+    total += a.custo * qtd;
+    linhas.push(`${qtd > 1 ? `${qtd}× ` : ""}+${a.custo} PM: ${a.descricao}`);
+  });
+  return { total, linhas };
+}
+
+function atualizarAprimoramentos(raiz, apr, custoBase, limite) {
+  const escolhido = lerAprimoramentos(raiz, apr, custoBase);
+  const temTruque = apr.some((a, i) => a.truque && $(`[data-apr="${i}"]`, raiz)?.checked);
+  for (let i = 0; i < apr.length; i++) {
+    const cb = $(`[data-apr="${i}"]`, raiz);
+    if (!cb) continue;
+    cb.disabled = temTruque && !apr[i].truque;
+    if (cb.disabled) cb.checked = false;
+  }
+  const aviso = escolhido.total > limite
+    ? ` — acima do limite de ${limite} PM`
+    : escolhido.total > ficha.pm.atual ? ` — você tem só ${ficha.pm.atual} PM` : "";
+  $("#total-pm-magia", raiz).textContent = `PM a gastar: ${escolhido.total} de ${ficha.pm.atual}${aviso}`;
+}
+
 function lancarMagia(id) {
   const m = POR_ID.get(id);
   if (!m || m.tipo !== "magia") return;
   const cd = cdMagia(ficha);
-  const aprimoramentos = m.aprimoramentos || [];
-  const detalhes = m.texto + (aprimoramentos.length ? `\nAprimoramentos: ${aprimoramentos.join(" ")}` : "");
+  const limite = limitePMMagia(ficha);
+  const apr = (m.aprimoramentos || []).map(parseAprimoramento);
+  const linhas = apr.length ? apr.map((a, i) => {
+    const max = a.cumulativo ? Math.max(1, Math.floor(Math.max(0, limite - m.custo) / a.custo)) : 1;
+    return `<div class="opcao">
+      <label class="opcao-nome"><input type="checkbox" data-apr="${i}" ${a.truque ? "data-truque" : ""}>
+        <b>${a.truque ? "Truque" : `+${a.custo} PM`}</b> <small>${a.cumulativo ? "cumulativo" : ""}</small></label>
+      <p class="condicao">${esc(a.descricao)}</p>
+      ${a.cumulativo ? `<label class="campo">Vezes<input type="number" min="1" max="${max}" value="1" data-qtd="${i}"></label>` : ""}
+    </div>`;
+  }).join("") : `<p class="sub">Esta magia não tem aprimoramentos.</p>`;
+
   abrirJanela({
     titulo: `Lançar: ${m.nome}`,
     subtitulo: `${m.origem}${cd !== null ? ` • CD ${cd}` : ""}. PM atuais: ${ficha.pm.atual}`,
-    corpo: `<label class="campo">PM gastos<input type="number" id="magia-pm" min="0" max="${ficha.pm.atual}" value="${m.custo}"></label>
-            <p class="sub">${esc(detalhes.slice(0, 420))}${detalhes.length > 420 ? "…" : ""}</p>`,
+    corpo: `<p class="sub">Custo base: <b>${m.custo} PM</b> (${m.circulo}º círculo). Limite: <b>${limite} PM</b>.</p>
+      ${linhas}<p class="total-pm" id="total-pm-magia"></p>
+      <p class="sub">${esc(m.texto.slice(0, 260))}${m.texto.length > 260 ? "…" : ""}</p>`,
     rotulo: "Lançar magia",
+    aoMontar: (raiz) => {
+      atualizarAprimoramentos(raiz, apr, m.custo, limite);
+      raiz.onchange = () => atualizarAprimoramentos(raiz, apr, m.custo, limite);
+    },
     aoConfirmar: (raiz) => {
-      const pm = Math.max(0, Number($("#magia-pm", raiz).value) || 0);
-      if (pm > ficha.pm.atual) return `PM insuficientes: você tem ${ficha.pm.atual}.`;
-      gastarPM(pm);
+      const escolhido = lerAprimoramentos(raiz, apr, m.custo);
+      if (escolhido.total > limite) return `Limite de PM nesta magia: ${limite}.`;
+      if (escolhido.total > ficha.pm.atual) return `PM insuficientes: você tem ${ficha.pm.atual}.`;
+      gastarPM(escolhido.total);
       salvarFicha();
       publicar({
         ...base(), tipo: "poder", rotulo: `${m.nome} (${m.circulo}º círculo)`,
-        detalhe: `${pm} PM gastos${cd !== null ? ` • CD ${cd}` : ""}`,
-        texto: detalhes.slice(0, 600),
+        detalhe: `${escolhido.total} PM gastos${cd !== null ? ` • CD ${cd}` : ""}`,
+        texto: [m.texto, ...escolhido.linhas].join("\n").slice(0, 700),
       });
       ativarAba("chat");
       return null;
@@ -1033,6 +1085,7 @@ function ligarEventosFicha() {
     }
     if (caminho.startsWith("ataques.") && caminho.endsWith(".pericia")) atualizarDerivados();
     if (caminho.startsWith("inventario.") && caminho.endsWith(".local")) renderInventario();
+    if (caminho === "limitePMBonus") $("#limite-pm-valor").textContent = limitePMMagia(ficha);
     atualizarDerivados();
     salvarFicha();
   });

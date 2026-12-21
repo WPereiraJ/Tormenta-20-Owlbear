@@ -22,9 +22,13 @@ Extensão com **chat de rolagens**, **ficha**, **compêndio de poderes** e **jan
   Busca, filtro, "Enviar ao chat" e "Adicionar à ficha".
 - **Raças**: as 17 raças do livro, com ajustes de atributo e habilidades raciais. O botão
   "Aplicar ajustes fixos de atributo" soma os modificadores fixos; escolhas livres são manuais.
-- **Magias**: seção separada por círculos (1º a 5º), com custo de PM da Tabela 4-1
-  (1/3/6/10/15), CD calculada pelo atributo-chave da classe e todos os **aprimoramentos**
-  (com seus custos em +PM) extraídos do livro. "Lançar" gasta os PM e envia ao chat.
+- **Magias**: seção separada por círculos (1º a 5º), CD calculada pelo atributo-chave da classe.
+  "Lançar" usa o **custo fixo da Tabela 4-1** (1/3/6/10/15 PM) e abre a lista de aprimoramentos:
+  cada `+N PM` pode ser marcado, os que começam com "aumenta" aceitam aplicações cumulativas
+  (com quantidades) e **Truque** zera o custo e impede outros aprimoramentos.
+  O limite de PM por magia é o **nível do personagem**; **Magia Ilimitada** soma o atributo-chave
+  (ex.: arcanista 5º com Int 4 → 9 PM). Um campo "outros" na aba de magias permite incluir bônus
+  de itens e habilidades que aumentam esse limite. O gasto é validado antes de descontar os PM.
 - **Inventário**: itens com quantidade e espaços, limite de carga (10 + 2 por Força,
   –1 por Força negativa), aviso de sobrecarga e teto do dobro do limite.
   **Inventário Organizado** é automático: soma a Inteligência ao limite e faz itens de
